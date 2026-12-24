@@ -2,6 +2,7 @@
 import '../public/words.js';
 import { DAY, TOTAL, getUser, setUser, getWishes, putWishes, nextAt } from './store.js';
 import { call } from './telegram.js';
+import { listen } from './voice.js';
 const { THREADS, ASKS, guess, plural } = globalThis.Words;
 
 const DAYS = ['неділю', 'понеділок', 'вівторок', 'середу', 'четвер', 'п’ятницю', 'суботу'], SHORT = ['Нд', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'], HOURS = [10, 19];
@@ -21,19 +22,21 @@ const added = (w, origin) => ({
   reply_markup: { inline_keyboard: [...rows(THREADS.filter(t => t.id !== w.thread).map(t => ({ text: t.name, callback_data: `t|${w.id}|${t.id}` })), 2), [app(origin)], [{ text: 'Скасувати', callback_data: `u|${w.made}` }]] },
 });
 
-const write = async (env, origin, user, text, ask) => {
+const full = origin => ({ text: 'Усі сто місць зайняті. Час щось здійснити!', reply_markup: { inline_keyboard: [[app(origin)]] } });
+const quote = text => `«${short(text, 700)}»\n\n`;
+const write = async (env, origin, user, text, ask, heard = '') => {
   const lines = parse(text), now = await getWishes(env.DB, user.id), room = TOTAL - now.length;
   if (!lines.length) return { text: 'Напиши бажання словами, і воно з’явиться на полотні.' };
-  if (!room) return { text: 'Усі сто місць зайняті. Час щось здійснити!', reply_markup: { inline_keyboard: [[app(origin)]] } };
-  const made = Date.now(), have = new Set(now.map(w => w.text.toLowerCase())), fresh = [...new Set(lines)].filter(x => !have.has(x.toLowerCase())), taken = new Set(now.map(w => w.n));
-  if (!fresh.length) return { text: lines.length > 1 ? 'Усі ці бажання вже є на полотні.' : 'Таке бажання вже є на полотні.', reply_markup: { inline_keyboard: [[app(origin)]] } };
+  if (!room) return full(origin);
+  const quoted = heard && quote(heard), made = Date.now(), have = new Set(now.map(w => w.text.toLowerCase())), fresh = [...new Set(lines)].filter(x => !have.has(x.toLowerCase())), taken = new Set(now.map(w => w.n));
+  if (!fresh.length) return { text: quoted + (lines.length > 1 ? 'Усі ці бажання вже є на полотні.' : 'Таке бажання вже є на полотні.'), reply_markup: { inline_keyboard: [[app(origin)]] } };
   const free = () => { let n = 1; while (taken.has(n)) n++; taken.add(n); return n; };
   const list = fresh.slice(0, room).map(x => ({ id: crypto.randomUUID(), n: free(), text: x[0].toUpperCase() + x.slice(1), thread: guess(x, lines.length === 1 && ask || 'home'), made, done: null }));
   const { saved } = await putWishes(env.DB, user.id, list);
-  if (saved.length === 1 && fresh.length === 1) return added(saved[0], origin);
+  if (saved.length === 1 && fresh.length === 1) { const one = added(saved[0], origin); return heard ? { ...one, text: `${quoted}${saved[0].text}\n${one.text}` } : one; }
   const left = fresh.length - saved.length, skip = lines.length - fresh.length, total = now.length + saved.length;
   return {
-    text: `Записано ${wishes(saved.length)}. Тепер на полотні ${total} зі 100.` + (skip ? `\nПовторів пропущено: ${skip}.` : '') + (left > 0 ? `\nНе вмістилося: ${left}. Місць лише сто.` : ''),
+    text: quoted + (heard ? saved.map(w => `№ ${w.n}. ${w.text}`).join('\n') + '\n\n' : '') + `Записано ${wishes(saved.length)}. Тепер на полотні ${total} зі 100.` + (skip ? `\nПовторів пропущено: ${skip}.` : '') + (left > 0 ? `\nНе вмістилося: ${left}. Місць лише сто.` : ''),
     reply_markup: { inline_keyboard: [[app(origin)], [{ text: 'Скасувати', callback_data: `u|${made}` }]] },
   };
 };
@@ -77,8 +80,9 @@ export const remindAll = async (env, origin, now = Date.now()) => {
 };
 
 /* ---------- Повідомлення й кнопки ---------- */
-const HELP = 'Напиши бажання одним повідомленням, і воно з’явиться на полотні. Можна надіслати цілий список: кожен рядок стане окремим бажанням.\n\nКоли щось збувається, відкрий полотно, вибери бажання і тримай палець на картинці. Голка її вишиє.\n\n/ask  питання, з якого почнеться бажання\n/remind  щотижневе нагадування';
+const HELP = 'Напиши бажання одним повідомленням, і воно з’явиться на полотні. Можна надіслати цілий список: кожен рядок стане окремим бажанням. А можна наговорити голосовим, я розділю його на бажання.\n\nКоли щось збувається, відкрий полотно, вибери бажання і тримай палець на картинці. Голка її вишиє.\n\n/ask  питання, з якого почнеться бажання\n/remind  щотижневе нагадування';
 
+export const soundOf = m => m?.voice || m?.audio || m?.video_note;
 export const onUpdate = async (env, origin, update) => {
   const seen = update.my_chat_member;
   if (seen) { if (seen.chat.type === 'private') await env.DB.prepare('UPDATE users SET blocked = ? WHERE id = ?').bind(seen.new_chat_member.status === 'kicked' ? 1 : 0, seen.chat.id).run(); return; }
@@ -87,12 +91,21 @@ export const onUpdate = async (env, origin, update) => {
   const say = body => call(env, body.photo ? 'sendPhoto' : 'sendMessage', { chat_id: m.chat.id, ...body });
   const user = await getUser(env.DB, m.from.id); if (user.blocked) await setUser(env.DB, user, { blocked: 0 });
   const text = m.text || m.caption || '', command = /^\/(\w+)/.exec(text)?.[1];
-  if (command === 'start') return say({ photo: `${origin}/hello.jpg`, caption: 'Привіт! Тут живуть твої сто бажань.\n\nНапиши будь-яке просто сюди, і воно з’явиться на полотні. Можна надіслати цілий список, кожен рядок стане окремим бажанням. Коли щось збудеться, голка вишиє його картинку.\n\nРаз на тиждень я надсилатиму твоє полотно.', reply_markup: { inline_keyboard: [[app(origin)], [{ text: 'Дай питання для початку', callback_data: 'q|' }]] } });
+  if (command === 'start') return say({ photo: `${origin}/hello.jpg`, caption: 'Привіт! Тут живуть твої сто бажань.\n\nНапиши будь-яке просто сюди, і воно з’явиться на полотні. Можна надіслати цілий список або наговорити голосовим, я розкладу все на окремі бажання. Коли щось збудеться, голка вишиє його картинку.\n\nРаз на тиждень я надсилатиму твоє полотно.', reply_markup: { inline_keyboard: [[app(origin)], [{ text: 'Дай питання для початку', callback_data: 'q|' }]] } });
   if (command === 'ask') return say({ text: anyAsk(), reply_markup: { force_reply: true, input_field_placeholder: 'Хочу…' } });
   if (command === 'remind') return say(settings(user));
   if (command) return say({ text: HELP, reply_markup: { inline_keyboard: [[app(origin)]] } });
-  if (!text) return say({ text: 'Я розумію лише текст. Напиши бажання словами.' });
-  return say(await write(env, origin, user, text, ASKS.find(([q]) => q === m.reply_to_message?.text)?.[1]));
+  const ask = ASKS.find(([q]) => q === m.reply_to_message?.text)?.[1], sound = soundOf(m);
+  if (sound) {
+    if ((await getWishes(env.DB, user.id)).length >= TOTAL) return say(full(origin));
+    await call(env, 'sendChatAction', { chat_id: m.chat.id, action: 'typing' }).catch(() => {});
+    const got = await listen(env, user.id, sound), under = { reply_parameters: { message_id: m.message_id, allow_sending_without_reply: true } };
+    if (got.say) return say({ text: got.say, ...under });
+    if (!got.list.length) return say({ text: `${quote(got.text)}Бажання тут не чути. Скажи, чого хочеться, або напиши словами.`, ...under });
+    return say({ ...await write(env, origin, user, got.list.join('\n'), ask, got.text), ...under });
+  }
+  if (!text) return say({ text: 'Я розумію текст і голосові. Напиши або наговори бажання.' });
+  return say(await write(env, origin, user, text, ask));
 };
 
 const onButton = async (env, origin, q) => {

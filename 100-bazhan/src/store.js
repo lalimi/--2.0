@@ -35,7 +35,7 @@ export const setUser = async (db, user, patch) => {
   await db.prepare('UPDATE users SET tz = ?, remind = ?, day = ?, hour = ?, next_at = ?, blocked = ? WHERE id = ?').bind(next.tz, next.remind, next.day, next.hour, next.next_at, next.blocked, user.id).run();
   return next;
 };
-export const forget = (db, id) => db.batch(['wishes', 'images'].map(t => db.prepare(`DELETE FROM ${t} WHERE user = ?`).bind(id)).concat(db.prepare('DELETE FROM users WHERE id = ?').bind(id)));
+export const forget = (db, id) => db.batch(['wishes', 'images'].map(t => db.prepare(`DELETE FROM ${t} WHERE user = ?`).bind(id)).concat(db.prepare('DELETE FROM users WHERE id = ?').bind(id), db.prepare('DELETE FROM meta WHERE key = ?').bind(`voice:${id}`)));
 
 /* ---------- Бажання ---------- */
 export const getWishes = async (db, user) => (await db.prepare(`SELECT ${FIELDS.join(', ')} FROM wishes WHERE user = ? ORDER BY n`).bind(user).all()).results;

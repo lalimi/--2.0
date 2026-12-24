@@ -8,6 +8,7 @@
   "build": { "command": "node build.mjs", "watch_dir": "public" },
   "rules": [{ "type": "Data", "globs": ["**/*.jpg"], "fallthrough": false }],
   "d1_databases": [{ "binding": "DB", "database_name": "sto-bazhan", "database_id": "3e4b7006-83a5-4e96-9a7b-a11098036a33" }],
+  "ai": { "binding": "AI" },
   "triggers": { "crons": ["*/15 * * * *"] },
   "observability": { "enabled": true }
 }

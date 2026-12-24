@@ -1,7 +1,7 @@
 // «100 бажань»: один сервер для застосунку, чату й нагадувань.
 import { getUser, setUser, getWishes, putWishes, putImage, getImage, forget, zone } from './store.js';
 import { call, whoIs, fromTelegram, connect } from './telegram.js';
-import { onUpdate, remindAll } from './bot.js';
+import { onUpdate, remindAll, soundOf } from './bot.js';
 import { file } from './files.js';
 
 const json = (data, status = 200) => Response.json(data, { status, headers: { 'cache-control': 'no-store' } });
@@ -57,7 +57,10 @@ export default {
       if (path === '/tg') {
         if (request.method !== 'POST' || !await fromTelegram(env, request)) return new Response('no', { status: 403 });
         const update = await readJson(request, 1_000_000);
-        if (update) ctx.waitUntil(onUpdate(env, origin, update).catch(e => console.error('update', e.message)));
+        if (update) {
+          const work = onUpdate(env, origin, update).catch(e => console.error('update', e.message)); ctx.waitUntil(work);
+          if (soundOf(update.message)) await work; // розшифровка довша: тримаємо з'єднання, щоб її не обірвало
+        }
         return new Response('ok');
       }
       const image = /^\/i\/([0-9a-f]{32})\.jpg$/.exec(path);

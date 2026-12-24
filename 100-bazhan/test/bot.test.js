@@ -77,8 +77,34 @@ test('чат: цілий список, повтори, переповнення'
 });
 test('чат: відповідь на питання бере його нитку, стікер і група не ламають', async () => {
   await s.say(23, 'щось тихе', { reply_to_message: { text: 'Кого давно хочеться обійняти?' } }); assert.equal((await s.api(23, 'wishes')).wishes[0].thread, 'love');
-  assert.match((await s.say(23, undefined, { sticker: {} })).text, /лише текст/);
+  assert.match((await s.say(23, undefined, { sticker: {} })).text, /текст і голосові/);
   await s.update({ message: { chat: { id: -5, type: 'group' }, from: { id: 23 }, text: 'не для бота' } }); await new Promise(r => setTimeout(r, 200)); assert.equal(s.calls.length, 0);
+});
+test('голосове: розшифровка, поділ на бажання, скасування', async () => {
+  s.files.set('v1', Buffer.from('OggS-запис')); let said = 'Хочу поїхати в Японію, а ще навчитися плавати. І, мабуть, собаку.';
+  s.ai.hear = () => ({ text: said }); s.ai.split = () => ({ choices: [{ message: { content: '```json\n["Поїхати в Японію","Навчитися плавати.","Завести собаку"]\n```' } }] });
+  const voice = (id, more = {}, extra = {}) => s.say(id, undefined, { voice: { file_id: 'v1', duration: 7, file_size: 9000, ...more }, ...extra });
+  const r = await voice(70); assert.ok(s.calls.some(c => c.method === 'sendChatAction')); assert.equal(r.reply_parameters.message_id > 0, true);
+  assert.match(r.text, /^«Хочу поїхати в Японію, а ще/); assert.match(r.text, /№ 1\. Поїхати в Японію\n№ 2\. Навчитися плавати\n№ 3\. Завести собаку/); assert.match(r.text, /Записано 3 бажання/);
+  assert.equal(Buffer.from(s.heard[0].input.audio, 'base64').toString(), 'OggS-запис'); assert.equal(s.heard[0].input.language, 'uk'); assert.equal(s.heard[1].input.messages[1].content, said);
+  assert.deepEqual((await s.api(70, 'wishes')).wishes.map(w => w.text), ['Поїхати в Японію', 'Навчитися плавати', 'Завести собаку']);
+  await s.press(70, r.reply_markup.inline_keyboard.flat().find(b => b.text === 'Скасувати').callback_data); assert.equal((await s.api(70, 'wishes')).wishes.length, 0);
+  // одне бажання: текст, нитка й вибір іншої
+  said = 'Навчитися грати на піаніно'; s.ai.split = () => ({ choices: [{ message: { content: '["Навчитися грати на піаніно"]' } }] });
+  const one = await voice(71); assert.match(one.text, /Навчитися грати на піаніно\nЗаписано під № 1, нитка/);
+  // модель поділу мовчить: ділимо самі
+  said = 'Ну, я хочу поїхати в Карпати. А ще хочу велосипед.'; s.ai.split = () => undefined;
+  await voice(72); assert.deepEqual((await s.api(72, 'wishes')).wishes.map(w => w.text), ['Поїхати в Карпати', 'Велосипед']);
+  // без бажань, тиша, збій, задовгий, денна межа
+  s.ai.split = () => ({ response: '[]' }); assert.match((await voice(73)).text, /Бажання тут не чути/);
+  said = 'Дякую за перегляд!'; assert.match((await voice(73)).text, /не чути слів/);
+  s.ai.hear = () => undefined; assert.match((await voice(73)).text, /Не вдалося розшифрувати/);
+  assert.match((await voice(73, { duration: 181 })).text, /задовгий/);
+  s.ai.hear = () => ({ text: 'Море' }); s.ai.split = () => ({ response: ['Море'] });
+  for (const n of [1, 2, 3]) await voice(74, { duration: 180 }); assert.match((await voice(74, { duration: 90 })).text, /На сьогодні/); assert.match((await voice(75)).text, /Записано під № 1/);
+  assert.equal(s.sql("SELECT value FROM meta WHERE key = 'voice:74'")[0].value.slice(11), '540');
+  assert.equal((await s.api(75, 'wishes')).wishes.length, 1);
+  assert.ok(Number(s.sql("SELECT value FROM meta WHERE key = 'voice:all'")[0].value.slice(11)) >= 540 + 3 * 10); // разом із поділом
 });
 test('нагадування: налаштування з чату й застосунку', async () => {
   assert.match((await s.say(24, '/remind')).text, /у неділю о 19:00/);
