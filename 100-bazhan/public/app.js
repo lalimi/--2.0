@@ -4,7 +4,8 @@ const phone = $('phone'), DAY = 864e5, TOTAL = 100;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const night = matchMedia('(prefers-color-scheme: dark)');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const pl = (n, one, few, many) => { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? one : a > 1 && a < 5 && (b < 12 || b > 14) ? few : many; };
+const pl = Words.plural;
+const live = window.Live?.on ? window.Live : null; // у Telegram; інакше це приклад
 const days = n => `${n} ${pl(n, 'день', 'дні', 'днів')}`;
 // Довге бажання набирається дрібніше, щоб не витісняти нитку й кнопки.
 const size = t => t.length > 80 ? 's' : t.length > 44 ? 'm' : 'l';
@@ -14,7 +15,7 @@ const IN = ['січні', 'лютому', 'березні', 'квітні', 'т�
 const NAME = ['січень', 'лютий', 'березень', 'квітень', 'травень', 'червень', 'липень', 'серпень', 'вересень', 'жовтень', 'листопад', 'грудень'];
 const date = t => new Date(t).toLocaleDateString('uk-UA', { day: 'numeric', month: 'long', ...(new Date(t).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) });
 const ease = p => 1 - (1 - p) ** 3;
-const buzz = ms => { try { navigator.vibrate?.(ms); } catch {} };
+const buzz = ms => { try { live ? live.buzz(ms) : navigator.vibrate?.(ms); } catch {} };
 
 /* ---------- Дані ---------- */
 const KEY = 'sto-bazhan-1';
@@ -22,11 +23,11 @@ const sample = () => SAMPLE.map(([text, thread, made, done, note], i) => ({
   n: i + 1, text, thread, made: Date.now() - made * DAY, done: done === null ? null : Date.now() - done * DAY,
   why: done === null ? note : '', note: done === null ? '' : note, demo: 1, near: NEAR.indexOf(text) + 1,
 }));
-let state = (() => { try { const s = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(s?.wishes)) return s; } catch {} return { wishes: sample(), sound: true, draft: {} }; })();
+let state = live ? live.state : (() => { try { const s = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(s?.wishes)) return s; } catch {} return { wishes: sample(), sound: true, draft: {} }; })();
 state.draft ??= {};
 if (!state.wishes.some(w => 'near' in w)) state.wishes.forEach(w => { if (w.demo) w.near = NEAR.indexOf(w.text) + 1; });
 Sound.on = state.sound !== false;
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
+const save = () => { if (live) return live.save(); try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
 const done = () => state.wishes.filter(w => w.done).sort((a, b) => a.done - b.done);
 const open = () => state.wishes.filter(w => !w.done).sort((a, b) => a.n - b.n);
 // Найближчі: до трьох бажань, які завжди під рукою. Якщо нічого не вибрано, це ті, що чекають найдовше.
@@ -108,7 +109,7 @@ const drawHero = (pending, fresh) => {
   const W = phone.clientWidth, canvas = $('canvas'), L = look();
   aim = null; $('tip').hidden = true;
   // Орнамент поступається висотою, щоб найближчі бажання було видно без прокрутки.
-  const px = Math.min(3, devicePixelRatio || 1), room = phone.clientHeight - 122 - 176 - 95;
+  const px = Math.min(3, devicePixelRatio || 1), room = phone.clientHeight - (live ? 70 : 122) - 176 - 95;
   const s = Math.floor(Math.min(W, Math.max(W * .78, room / 39.5 * 39)) * px / 39) / px;
   const top5 = Math.max(9, Math.ceil(90 / s) + 1), H = Math.round(s * (top5 + 39)), cx = W / 2, x0 = cx - s / 2, cy = s * (top5 + 18.5), y0 = cy - s / 2;
   const { g, dpr } = Stitch.fit(canvas, W, H), count = done().length;
@@ -192,7 +193,7 @@ const renderList = fresh => {
   paintPics($('list'));
   const left = free(), three = ASKS.slice(state.wishes.length % 4 * 3).concat(ASKS).slice(0, 3);
   $('rest').innerHTML = (left && !showDone ? `<div class="free"><h3>${state.wishes.length ? `Ще ${left} ${pl(left, 'вільне місце', 'вільні місця', 'вільних місць')}` : 'Почни з будь-якого'}</h3><p>${state.wishes.length ? 'Питання, з яких часто починається нове бажання:' : 'Велике чи дрібне, сто збереться не за один вечір. Можна відштовхнутися від питання:'}</p><ul>${three.map(a => `<li><button data-ask="${ASKS.indexOf(a)}">${esc(a[0])}</button></li>`).join('')}</ul></div>` : '')
-    + (state.wishes.some(w => w.demo) ? '<p class="sample">Це прототип, бажання вигадані для прикладу.</p>' : '');
+    + (state.wishes.some(w => w.demo) ? `<p class="sample">Бажання вигадані для прикладу.${window.Live?.link ? ` <a href="${window.Live.link}">Почати своє полотно в Telegram</a>` : ''}</p>` : '');
 };
 const renderNear = () => {
   const list = handy(), n = open().length;
@@ -209,7 +210,7 @@ const renderHome = () => {
   $('seg-open').textContent = `Попереду ${o}`; $('seg-done').textContent = `Збулися ${d}`;
   $('seg-open').setAttribute('aria-pressed', !showDone); $('seg-done').setAttribute('aria-pressed', showDone);
   $('try-big').textContent = `Дійти до ${goal()?.[1] || 'сотні'}`;
-  $('tabs').classList.toggle('blank', !o);
+  $('tabs').classList.toggle('blank', !o); $('home').classList.toggle('new', !state.wishes.length);
   renderNear(); renderList();
 };
 
@@ -299,12 +300,6 @@ $('sheet').addEventListener('pointerdown', e => {
 });
 
 /* ---------- Нове бажання ---------- */
-const GUESS = [
-  ['work', /₴|\$|€|грн|грош|зароб|робот|клієнт|продукт|бізнес|кредит|зарплат/], ['love', /мам|тат(а|ом|у)|бабус|дідус|друз|подруг|обійн|кохан|весіл|собак|родин|дітьми/],
-  ['skill', /навчит|вивчит|заговор|зіграт|прочита|курс|опанув|вишит|намалюв/], ['body', /пробіг|марафон|спорт|спат|йог|танц|шпагат|здоров|зарядк/],
-  ['travel', /поїхат|побачит|подорож|мор[яеі]|океан|гор[иа]х?( |$)|літак|країн|тиждень у|квиток|поле[тп]/], ['home', /./],
-];
-const guess = t => GUESS.find(([, re]) => re.test(t.toLowerCase()))[0];
 const pickers = now => THREADS.map(t => `<button type="button" data-pick="${t.id}" aria-pressed="${t.id === now}">${cell({ thread: t.id, done: 1 })}${esc(t.name)}</button>`).join('');
 
 const writeWish = (editing, ask) => {
@@ -360,7 +355,7 @@ const writeWish = (editing, ask) => {
     toast(`№ ${w.n} на полотні. Можна ще`, 'Скасувати', () => { state.wishes = state.wishes.filter(x => x !== w); save(); refresh(); });
   };
 };
-const addWish = (text, thread, why = '', pic = null) => { const w = { n: freeNumber(), text, thread, pic, made: Date.now(), done: null, why, note: '' }; state.wishes.push(w); save(); refresh(); return w; };
+const addWish = (text, thread, why = '', pic = null) => { const w = { id: crypto.randomUUID?.() || `w-${Date.now()}-${Math.random().toString(36).slice(2)}`, n: freeNumber(), text, thread, pic, made: Date.now(), done: null, why, note: '' }; state.wishes.push(w); save(); refresh(); return w; };
 const refresh = () => { render(); drawHero(); };
 
 /* ---------- Одне бажання ---------- */
@@ -646,10 +641,18 @@ const postcard = w => {
   let named = true;
   const el = sheet('Листівка', `<canvas class="card" id="card" role="img" aria-label="Листівка з вишитою картинкою"></canvas>
     <ul class="menu"><li><button role="switch" aria-checked="true" id="card-name">Підписати саме бажання<span class="switch"></span></button></li></ul>
-    <p class="hint">У боті звідси листівка піде в чат або сторіз Telegram.</p>`);
+    ${live ? `<button class="cta" id="card-chat">Надіслати мені в чат</button>${live.stories ? '<div class="pair"><button class="ghost" id="card-story">Додати в сторіз</button></div>' : ''}` : '<p class="hint">У боті звідси листівка піде в чат або сторіз Telegram.</p>'}`);
   const c = $('card'), wide = Math.min(phone.clientWidth - 40, phone.clientHeight * .5 * .8), paint = () => drawCard(c, w, named, 1080);
   c.style.width = wide + 'px'; paint(); document.fonts?.ready.then(() => c.isConnected && paint());
   $('card-name').onclick = e => { named = !named; e.currentTarget.setAttribute('aria-checked', named); paint(); };
+  const send = async (b, to) => {
+    const say = b.textContent; b.disabled = true; b.textContent = 'Надсилаю…';
+    try { await live.card(c, to); buzz(12); if (to !== 'story') shut(() => toast('Листівка вже в чаті з ботом')); }
+    catch (err) { toast(err.status === 409 ? 'Спершу напиши боту /start' : 'Не вдалося надіслати. Перевір інтернет'); }
+    b.disabled = false; b.textContent = say;
+  };
+  if ($('card-chat')) $('card-chat').onclick = e => send(e.currentTarget);
+  if ($('card-story')) $('card-story').onclick = e => send(e.currentTarget, 'story');
   return el;
 };
 
@@ -727,6 +730,31 @@ const showMenu = () => {
   };
 };
 
+/* ---------- Налаштування справжнього застосунку ---------- */
+const WEEK = [[1, 'Пн', 'понеділок'], [2, 'Вт', 'вівторок'], [3, 'Ср', 'середа'], [4, 'Чт', 'четвер'], [5, 'Пт', 'п’ятниця'], [6, 'Сб', 'субота'], [0, 'Нд', 'неділя']];
+const showSettings = () => {
+  const s = live.settings, el = sheet('Налаштування', `<ul class="menu">
+    <li><button role="switch" aria-checked="${s.remind}" data-m="remind">Надсилати полотно щотижня<span class="switch"></span></button></li></ul>
+    <div class="when" id="when"${s.remind ? '' : ' hidden'}><div class="week" role="group" aria-label="День тижня">${WEEK.map(([d, short, name]) => `<button data-day="${d}" aria-label="${name}" aria-pressed="${s.day === d}">${short}</button>`).join('')}</div>
+      <div class="week two" role="group" aria-label="Час">${[[10, 'Зранку, 10:00'], [19, 'Увечері, 19:00']].map(([h, name]) => `<button data-hour="${h}" aria-pressed="${s.hour === h}">${name}</button>`).join('')}</div></div>
+    <ul class="menu"><li><button role="switch" aria-checked="${Sound.on}" data-m="sound">Звук<span class="switch"></span></button></li>
+    <li><button data-m="full">Побачити всі сто</button></li>
+    <li><button data-m="wipe">Стерти все</button></li></ul>`);
+  const mark = () => { const s = live.settings; el.querySelector('[data-m=remind]')?.setAttribute('aria-checked', s.remind); if ($('when')) $('when').hidden = !s.remind; el.querySelectorAll('[data-day]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.day === s.day)); el.querySelectorAll('[data-hour]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.hour === s.hour)); };
+  const set = async patch => { const p = live.set(patch); mark(); buzz(8); try { await p; } catch { toast('Не збереглося. Перевір інтернет'); } mark(); };
+  el.lastElementChild.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return; const { m, day, hour } = b.dataset;
+    if (day) set({ day: +day }); else if (hour) set({ hour: +hour }); else if (m === 'remind') set({ remind: !live.settings.remind });
+    else if (m === 'sound') { Sound.on = state.sound = !Sound.on; b.setAttribute('aria-checked', Sound.on); save(); if (Sound.on) Sound.tick(4); }
+    else if (m === 'full') showFull(); else if (m === 'wipe') showWipe();
+  };
+};
+const showWipe = () => {
+  const n = state.wishes.length;
+  sheet('Стерти все', `<h2>Стерти полотно назавжди?</h2><p class="why">${n ? `Зникнуть ${n} ${pl(n, 'бажання', 'бажання', 'бажань')}, нотатки й нагадування.` : 'Зникнуть і налаштування нагадувань.'} Повернути їх не вийде.</p><button class="cta" id="wipe" style="margin-top:22px">Стерти назавжди</button><div class="pair"><button class="ghost" data-close>Залишити</button></div>`);
+  $('wipe').onclick = async e => { const b = e.currentTarget; b.disabled = true; try { await live.forget(); filter = null; showDone = false; go('home'); refresh(); shut(() => toast('Полотно чисте')); } catch { b.disabled = false; toast('Не вдалося. Перевір інтернет'); } };
+};
+
 /* ---------- Події ---------- */
 const at = e => { const r = $('canvas').getBoundingClientRect(); return Stitch.hit((e.clientX - r.left - hero.cx) / hero.s, (e.clientY - r.top - hero.cy) / hero.s); };
 let mouse = false, from = null;
@@ -751,7 +779,7 @@ $('path').addEventListener('click', e => { const to = e.target.closest('[data-go
 $('query').oninput = e => { search = e.target.value; renderList(); };
 $('tab-home').onclick = () => { if (!$('home').hidden) $('home').scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' }); go('home'); };
 $('tab-path').onclick = () => go('path'); $('tab-add').onclick = () => writeWish(); $('tab-came').onclick = pick;
-$('tg-close').onclick = showChat; $('tg-more').onclick = showMenu; $('scrim').onclick = () => shut();
+$('tg-close').onclick = showChat; $('tg-more').onclick = showMenu; $('gear').onclick = () => showSettings(); $('scrim').onclick = () => shut();
 $('sheet').addEventListener('click', e => { if (e.target.closest('[data-close]')) shut(); });
 $('try-stitch').onclick = tryStitch; $('try-big').onclick = tryBig; $('try-chat').onclick = showChat; $('try-full').onclick = showFull;
 $('try-add').onclick = () => { hideChat(); writeWish(); }; $('try-path').onclick = () => { hideChat(); shut(() => go('path')); };
@@ -763,8 +791,38 @@ const wall = () => { const c = $('wall'); if (getComputedStyle(c).display === 'n
 const all = () => { refresh(); wall(); if (!$('chat').hidden) renderChat(); };
 let width = 0, height = 0;
 const sized = new ResizeObserver(() => { wall(); const typing = document.activeElement?.matches('input, textarea'); if (phone.clientWidth !== width || phone.clientHeight !== height && !typing) { width = phone.clientWidth; height = phone.clientHeight; refresh(); } });
-go('home'); all(); drawHero(undefined, true); width = phone.clientWidth; height = phone.clientHeight; sized.observe(phone);
-night.addEventListener('change', all);
-const themed = new MutationObserver(all); themed.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-document.fonts?.ready.then(renderPath);
+const begin = () => {
+  go('home'); all(); drawHero(undefined, true); width = phone.clientWidth; height = phone.clientHeight; sized.observe(phone);
+  night.addEventListener('change', all);
+  const themed = new MutationObserver(all); themed.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  document.fonts?.ready.then(() => renderPath());
+};
+// Кнопка «Збулося» з чату відкриває саме те бажання.
+const called = () => {
+  const id = new URLSearchParams(location.search).get('wish'); if (!id) return;
+  history.replaceState(null, '', location.pathname + location.hash);
+  const w = state.wishes.find(x => x.id === id); w ? showWish(w) : toast('Цього бажання вже немає на полотні');
+};
+const wake = async () => {
+  const back = () => live.back(!$('party').hidden && !$('party').classList.contains('off') ? () => $('party').close() : !$('sheet').hidden && !$('sheet').classList.contains('away') ? () => shut() : !$('path').hidden ? () => go('home') : null);
+  const seen = new MutationObserver(back); for (const id of ['party', 'sheet', 'path']) seen.observe($(id), { attributes: true, attributeFilter: ['hidden', 'class'] });
+  live.hook({
+    changed: () => { if (!$('home').inert || state.wishes.length) refresh(); },
+    trouble: why => toast({ net: 'Немає зв’язку. Зміни збережено тут, надішлю, коли з’явиться', old: 'Закрий і відкрий полотно ще раз, щоб зберегти зміни', full: 'Усі сто місць уже зайняті' }[why]),
+    paint: () => { const c = document.createElement('canvas'); drawCard(c, null, false, 864); return c; },
+  });
+  live.ready();
+  if (live.cached) { begin(); live.sync().catch(e => { if (e.status === 401) toast('Закрий і відкрий полотно ще раз'); }).then(called); return; }
+  const cover = $('wait'), slow = setTimeout(() => cover.classList.add('on'), 500);
+  for (;;) {
+    try { await live.sync(); break; }
+    catch (e) {
+      cover.classList.add('on'); cover.innerHTML = `<h2>${e.status === 401 ? 'Відкрий полотно ще раз' : 'Полотно не розгорнулося'}</h2><p>${e.status === 401 ? 'Закрий це вікно й натисни «Полотно» в чаті з ботом.' : 'Схоже, немає інтернету.'}</p>${e.status === 401 ? '' : '<button class="cta">Спробувати ще раз</button>'}`;
+      await new Promise(ok => { const b = cover.querySelector('button'); if (b) b.onclick = ok; }); cover.innerHTML = '<p>Розгортаю полотно…</p>';
+    }
+  }
+  clearTimeout(slow); cover.hidden = true; $('app').inert = false; begin(); called();
+};
+if (live) { if (live.cached) $('wait').hidden = true; else $('app').inert = true; wake(); }
+else { $('wait').hidden = true; begin(); window.Live?.ready.then(() => { if (!window.Live.link) return; $('to-bot').href = window.Live.link; $('to-bot').hidden = false; renderList(); }); }
 }

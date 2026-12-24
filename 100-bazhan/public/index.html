@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>100 бажань</title>
-<meta name="claude:search" content="Клікабельний прототип міні-застосунку для Telegram «100 бажань»: список зі ста бажань, де кожне має картинку, яку голка вишиває, коли бажання збувається. Можна додати бажання, вишити його пальцем у п’яльцях, побачити свято з фанфарами, графік по місяцях, листівку й чат із ботом. Bucket list, wish tracker, Telegram mini app prototype, cross-stitch.">
+<meta name="description" content="Сто бажань, які вишиваються, коли збуваються. Мінізастосунок у Telegram.">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -26,7 +27,8 @@
       <li><button id="try-chat">Відкрити чат із ботом</button></li>
       <li><button id="try-full">Побачити всі сто</button></li>
     </ul>
-    <p class="small">Увімкни звук. Бажання в прототипі вигадані для прикладу.</p>
+    <a class="cta" id="to-bot" hidden>Почати своє в Telegram</a>
+    <p class="small">Увімкни звук. Бажання тут вигадані для прикладу.</p>
   </aside>
 
   <main class="phone" id="phone">
@@ -50,6 +52,7 @@
             <div class="seg" role="group" aria-label="Які бажання показати">
               <button id="seg-open"></button><button id="seg-done"></button>
             </div>
+            <button class="icon gear" id="gear" aria-label="Налаштування"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
             <button class="icon" id="find" aria-label="Пошук" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
           </div>
           <input class="field" id="query" type="search" placeholder="Знайти бажання" aria-label="Знайти бажання" autocomplete="off" hidden>
@@ -72,14 +75,17 @@
     <div class="scrim" id="scrim" hidden></div>
     <section class="sheet" id="sheet" role="dialog" aria-modal="true" hidden></section>
     <section class="party" id="party" role="dialog" aria-modal="true" aria-labelledby="party-title" hidden></section>
+    <div class="wait" id="wait" role="status"><p>Розгортаю полотно…</p></div>
     <div class="toast" id="toast" role="status"></div>
   </main>
 </div>
+<script src="words.js"></script>
 <script src="data.js"></script>
 <script src="stitch.js"></script>
 <script src="sound.js"></script>
 <script src="satin.js"></script>
 <script src="scenes.js"></script>
+<script src="live.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

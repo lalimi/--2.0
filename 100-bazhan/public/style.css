@@ -303,3 +303,34 @@ button:active > .pic { transform: scale(.94) rotate(-3deg) }
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; transition-delay: 0s !important }
 }
 @container (max-width: 345px) { .party .ghost { font-size: 14px; padding: 0 8px } }
+
+/* Порожнє полотно: спершу питання, з яких починають, а не фільтри */
+.new .paper { display: flex; flex-direction: column }
+.new #rest { order: -1 }
+.new :is(.skeins, .seg, #find, #query) { display: none }
+.new .bar { justify-content: flex-end }
+
+/* Справжній застосунок у Telegram: шапку й назву малює сам Telegram */
+.gear { display: none }
+.wait { position: absolute; inset: 0; z-index: 8; background: var(--cloth); display: grid; place-content: center; justify-items: center; gap: 10px; padding: 32px; text-align: center }
+.wait > * { opacity: 0; transition: opacity .3s }
+.wait.on > * { opacity: 1 }
+.wait h2 { font-size: 30px; line-height: 1.08; font-weight: 800; letter-spacing: -.025em; text-wrap: balance }
+.wait .cta { margin-top: 12px }
+.when { padding: 4px 0 14px; display: grid; gap: 8px; box-shadow: inset 0 -1px var(--line) }
+.week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px }
+.week.two { grid-template-columns: 1fr 1fr }
+.week button { min-height: 44px; border-radius: 999px; background: var(--cloth-low); font-weight: 600; font-size: 15px }
+.week button[aria-pressed=true] { background: var(--ink); color: var(--paper) }
+.about a.cta { display: inline-grid; place-content: center; width: auto; padding: 0 28px; margin-top: 22px; text-decoration: none }
+.sample a { color: var(--accent); font-weight: 700; display: inline-block; padding: 12px 0 }
+.live { --top: calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px)); --bottom: max(env(safe-area-inset-bottom, 0px), var(--tg-safe-area-inset-bottom, 0px)) }
+.live :is(.tg, .about) { display: none }
+.live .gear { display: grid }
+.live .app { grid-template-rows: 1fr auto; padding-top: var(--top) }
+.live .sheet { bottom: var(--keys, 0px); max-height: calc(94cqh - var(--keys, 0px)) }
+.live .sheet.tall { height: calc(94cqh - var(--keys, 0px)) }
+@media (min-width: 640px) {
+  .live .stage { display: block; max-width: none; padding: 0 }
+  .live .phone { width: min(100%, 560px); height: 100%; margin: auto; border-radius: 0; box-shadow: 0 0 60px rgb(60 4 25 / .22) }
+}
