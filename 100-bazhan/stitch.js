@@ -81,18 +81,19 @@ const Stitch = (() => {
     const c = document.createElement('canvas'); const pad = Math.ceil(px * .25);
     c.width = c.height = px + pad * 2; c.pad = pad;
     const g = c.getContext('2d'); g.translate(pad, pad); g.lineCap = 'round';
-    const m = px * .16, w = px * .34, e = px - m, d = px * .09;
-    const low = isPale(color) ? '#e3c3cf' : tint(color, -.2);
-    line(g, m, e + d, e, m + d, 'rgba(50,0,18,.22)', w);
-    line(g, m, m + d, e, e + d, 'rgba(50,0,18,.22)', w);
-    line(g, m, e, e, m, low, w);
-    if (px > 22) line(g, m, e - w * .22, e - w * .22, m, isPale(color) ? '#f6e4ea' : tint(color, .12), w * .16);
-    if (isPale(color)) line(g, m + d * .5, m + d, e - d * .2, e + d * .4, '#d9b3c1', w);
-    line(g, m, m, e, e, color, w);
-    if (!isPale(color)) line(g, m + w * .22, m, e, e - w * .22, tint(color, .42), w * .22);
-    if (px > 22) {
-      line(g, m - w * .1, m + w * .22, e - w * .28, e + w * .02, isPale(color) ? '#ead0d9' : tint(color, -.14), w * .1);
-    }
+    const pale = isPale(color), m = px * .17, w = px * .36, e = px - m, d = px * .1;
+    const dye = k => pale ? tint('#ffffff', Math.min(0, k * .7 - .03)) : tint(color, k);
+    // Одна нитка: тінь, основа і пасма, що йдуть уздовж і ловлять світло.
+    const strand = (up, k) => {
+      const [y1, y2] = up ? [e, m] : [m, e];
+      line(g, m, y1 + d, e, y2 + d, 'rgba(50,0,18,.24)', w);
+      line(g, m, y1, e, y2, dye(k - .16), w);
+      line(g, m, y1 - w * .06, e, y2 - w * .06, dye(k), w * .74);
+      if (px < 16) return;
+      const nx = up ? .5 : -.5, ny = .5, off = (t, tone, thick, a = .06) => { const X = nx * w * t, Y = ny * w * t, cut = px * a; line(g, m + X + cut, y1 + Y + (up ? -cut : cut), e + X - cut, y2 + Y + (up ? cut : -cut), tone, thick); };
+      off(.42, dye(k - .13), w * .09); off(-.02, dye(k - .1), w * .08, .02); off(-.44, dye(k + .4), w * .13, .05); off(-.22, dye(k + .18), w * .1, .1);
+    };
+    strand(true, -.1); strand(false, 0);
     cache.set(id, c);
     return c;
   };
@@ -102,9 +103,25 @@ const Stitch = (() => {
     g.drawImage(im, x + s / 2 - size / 2, y + s / 2 - size / 2, size, size);
   };
 
-  // Тканина: дірочки на перетинах.
-  const cloth = (g, w, h, s, ox, oy, color) => {
-    g.fillStyle = color;
+  // Тканина для хрестика: кожна клітинка сплетена з пучків ниток, на перетинах дірочки.
+  const weaves = new Map();
+  const weave = (px, look) => {
+    const id = px + look.lit; if (weaves.has(id)) return weaves.get(id);
+    const c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d'), u = px / 4, r = u * .3;
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+      const flat = (i + j) & 1, x = i * u, y = j * u; g.beginPath();
+      g.fillStyle = look.shade; g.fillRect(x, y, u, u); g.beginPath(); g.fillStyle = flat ? look.lit : look.dim;
+      flat ? g.roundRect(x - u * .1, y + u * .12, u * 1.2, u * .74, r) : g.roundRect(x + u * .13, y - u * .1, u * .74, u * 1.2, r); g.fill();
+    }
+    weaves.set(id, c); return c;
+  };
+  const cloth = (g, w, h, s, ox, oy, look) => {
+    const m = g.getTransform(), px = Math.round(s * m.a);
+    if (px >= 14) {
+      const fill = g.createPattern(weave(px, look), 'repeat'), k = s / px; fill.setTransform(new DOMMatrix([k, 0, 0, k, ox, oy]));
+      g.fillStyle = fill; g.fillRect(0, 0, w, h);
+    }
+    g.fillStyle = look.hole;
     const r = Math.max(.9, s * .09);
     g.beginPath();
     for (let y = ((oy % s) + s) % s; y <= h; y += s) for (let x = ((ox % s) + s) % s; x <= w; x += s) {
@@ -146,33 +163,14 @@ const Stitch = (() => {
     });
   };
 
-  // Вишиті цифри 3x5 і вигук «Є!».
+  // Вишиті цифри 3x5.
   const FONT = {
     0: '###|#.#|#.#|#.#|###', 1: '.#.|##.|.#.|.#.|###', 2: '###|..#|###|#..|###', 3: '###|..#|.##|..#|###',
     4: '#.#|#.#|###|..#|..#', 5: '###|#..|###|..#|###', 6: '###|#..|###|#.#|###', 7: '###|..#|..#|.#.|.#.',
     8: '###|#.#|###|#.#|###', 9: '###|#.#|###|..#|###',
-    yes: '..#####...###|.#######..###|###...###.###|##.....##.###|##........###|######....###|######....###|##.........#.|##.....##....|###...###.###|.#######..###|..#####...###',
   };
   const glyph = name => FONT[name].split('|').flatMap((row, y) => [...row].flatMap((c, x) => c === '#' ? [[x, y]] : []));
   const digits = n => String(n).split('').flatMap((d, i) => glyph(d).map(([x, y]) => [x + i * 4, y]));
-
-  // Справжня нитка великим планом: p від 0 до 1 показує, скільки вже протягнуто.
-  const thread = (g, x1, y1, x2, y2, w, color, p = 1) => {
-    if (p <= 0) return;
-    const X = x1 + (x2 - x1) * p, Y = y1 + (y2 - y1) * p, len = Math.hypot(X - x1, Y - y1), a = Math.atan2(Y - y1, X - x1);
-    const pale = isPale(color);
-    g.save(); g.translate(x1, y1); g.rotate(a); g.lineCap = 'round';
-    line(g, 0, w * .2, len, w * .2, 'rgba(50,0,18,.2)', w);
-    line(g, 0, 0, len, 0, pale ? '#e9ccd6' : tint(color, -.16), w);
-    g.save(); g.beginPath(); g.roundRect(-w / 2, -w / 2, len + w, w, w / 2); g.clip();
-    for (let i = -w; i < len + w; i += w * .3) {
-      g.beginPath(); g.moveTo(i, w / 2); g.bezierCurveTo(i + w * .28, w * .2, i + w * .42, -w * .2, i + w * .7, -w / 2);
-      g.strokeStyle = pale ? '#ffffff' : tint(color, .1); g.lineWidth = w * .17; g.stroke();
-    }
-    g.fillStyle = pale ? 'rgba(255,255,255,.55)' : tint(color, .5); g.globalAlpha = pale ? 1 : .35;
-    g.fillRect(-w / 2, -w * .3, len + w, w * .14);
-    g.restore(); g.restore();
-  };
 
   // Шукає, у яке місце влучив дотик.
   const hit = (x, y) => {
@@ -185,13 +183,13 @@ const Stitch = (() => {
   };
 
   // Готує canvas під екран: повертає контекст і розміри в css-пікселях.
-  const fit = (canvas, w, h) => {
-    const dpr = Math.min(3, window.devicePixelRatio || 1);
+  const fit = (canvas, w, h, most = 3) => {
+    const dpr = Math.min(most, window.devicePixelRatio || 1);
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
     const g = canvas.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
     return { g, dpr };
   };
 
-  return { orbits, cells, cross, cloth, ornament, digits, glyph, thread, line, hit, fit, tint, isPale, settle };
+  return { orbits, cells, cross, cloth, ornament, digits, line, hit, fit, tint, isPale, settle };
 })();

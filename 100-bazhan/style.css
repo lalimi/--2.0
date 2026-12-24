@@ -26,6 +26,7 @@ button { background: none; border: 0; padding: 0; cursor: pointer; touch-action:
 textarea, input { user-select: text }
 svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px }
+.sheet:focus, #party-title:focus { outline: 0 }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
 
 .stage { position: relative; height: 100% }
@@ -53,7 +54,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round
 .count small { display: block; margin-top: 5px; font-size: 14px; font-weight: 600; letter-spacing: 0; color: var(--mute) }
 :root .count small { color: light-dark(#6d2f45, #e6b3c4) }
 
-.tip { position: absolute; left: 12px; right: 12px; top: 4px; display: grid; grid-template-columns: 40px 1fr auto; gap: 12px; align-items: center; text-align: left; padding: 10px 16px 10px 10px; min-height: 60px; border-radius: 16px; background: var(--paper); box-shadow: 0 0 0 2px var(--ink); animation: say .22s var(--ease) }
+.tip { position: absolute; left: 12px; right: 12px; top: 4px; display: grid; grid-template-columns: 52px 1fr auto; gap: 12px; align-items: center; text-align: left; padding: 10px 16px 10px 10px; min-height: 60px; border-radius: 16px; background: var(--paper); box-shadow: 0 0 0 2px var(--ink); animation: say .22s var(--ease) }
 .tip:not([hidden]) { display: grid }
 .hero:has(.tip:not([hidden])) .count { opacity: 0 }
 .tip.bare { grid-template-columns: 1fr auto; padding-left: 18px }
@@ -71,13 +72,15 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round
 .skeins button { flex: 0 0 82px; display: grid; justify-items: center; gap: 4px; padding: 10px 4px 9px; border-radius: 16px; font-size: 13px; font-weight: 600; line-height: 1.15; color: var(--mute); align-content: start; transition: background .2s }
 .skeins svg { width: 34px; height: 66px; stroke-width: 1.3; transition: transform .35s var(--ease) }
 .skeins button[aria-pressed=true] { background: var(--cloth-low); color: var(--ink) }
-.skeins button[aria-pressed=true] svg { transform: translateY(-3px) rotate(-4deg) }
+.skeins button[aria-pressed=true] svg { transform: translateY(-3px) rotate(-4deg); animation: dangle .7s var(--ease) }
 .skeins button:active svg { transform: scale(.94) }
 
 .bar { display: flex; gap: 8px; align-items: center; padding: 14px 16px 4px }
-.seg { flex: 1; display: grid; grid-template-columns: 1fr 1fr; background: var(--cloth-low); border-radius: 999px; padding: 4px }
-.seg button { min-height: 40px; border-radius: 999px; font-weight: 700; font-size: 15px; color: var(--mute); transition: background .15s, color .15s }
-.seg button[aria-pressed=true] { background: var(--paper); color: var(--ink) }
+.seg { position: relative; flex: 1; display: grid; grid-template-columns: 1fr 1fr; background: var(--cloth-low); border-radius: 999px; padding: 4px }
+.seg::before { content: ""; position: absolute; inset: 4px 50% 4px 4px; border-radius: 999px; background: var(--paper); transition: transform .34s var(--ease) }
+.seg:has(:last-child[aria-pressed=true])::before { transform: translateX(100%) }
+.seg button { position: relative; min-height: 40px; border-radius: 999px; font-weight: 700; font-size: 15px; color: var(--mute); transition: background .15s, color .15s }
+.seg button[aria-pressed=true] { color: var(--ink) }
 .icon { width: 48px; height: 48px; border-radius: 999px; background: var(--cloth-low); display: grid; place-items: center; flex: none }
 .icon svg { width: 22px; height: 22px }
 .field { display: block; width: 100%; min-height: 50px; border: 2px solid transparent; border-radius: 16px; background: var(--cloth-low); padding: 12px 16px; font-size: 16px; outline: 0; resize: none; line-height: 1.4 }
@@ -85,7 +88,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round
 .field::placeholder { color: var(--mute); opacity: 1 }
 .paper > .field { width: calc(100% - 32px); margin: 8px 16px 4px }
 
-.list button { width: 100%; display: grid; grid-template-columns: 40px 1fr auto; gap: 14px; align-items: center; text-align: left; padding: 11px 16px; min-height: 64px; transition: background .12s }
+.list button { width: 100%; display: grid; grid-template-columns: 52px 1fr auto; gap: 14px; align-items: center; text-align: left; padding: 9px 16px; min-height: 70px; transition: background .12s }
 .list button:active { background: var(--cloth-low) }
 .list li + li button { box-shadow: inset 0 1px var(--line) }
 .list b { display: block; font-size: 17px; font-weight: 600; line-height: 1.28; text-wrap: pretty }
@@ -93,10 +96,19 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round
 .list i { font-style: normal; font-size: 14px; color: var(--mute); font-variant-numeric: tabular-nums }
 .list .do { display: grid; grid-template-columns: 1fr auto; align-items: center; padding-right: 16px }
 .list .do + .do { box-shadow: inset 0 1px var(--line) }
-.list .do button { grid-template-columns: 40px 1fr; padding-right: 12px; min-height: 60px; box-shadow: none }
+.list .do button { grid-template-columns: 56px 1fr; padding-right: 12px; min-height: 68px; padding-block: 6px; box-shadow: none }
 .list .do .yes { display: block; width: auto; min-height: 44px; padding: 0 16px; border-radius: 999px; background: var(--cloth-low); color: var(--accent); font-size: 15px; font-weight: 700; text-align: center; transition: transform .14s var(--ease), background .15s, color .15s }
 .list .do .yes:active { transform: scale(.95); background: var(--accent); color: var(--on-accent) }
 .cell { width: 40px; height: 40px; border-radius: 8px; background: var(--cloth); display: block }
+.pic { display: block; border-radius: 50%; background: radial-gradient(closest-side, var(--bg) 88%, transparent 90%); transition: transform .3s var(--ease) }
+.pic.in { background: none }
+button:active > .pic { transform: scale(.94) rotate(-3deg) }
+.album { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 20px 10px; padding: 18px 16px 4px }
+.album button { width: 100%; display: grid; justify-items: center; align-content: start; gap: 3px; text-align: center }
+.album .pic { margin-bottom: 5px; filter: drop-shadow(0 4px 5px rgb(60 4 25 / .22)) }
+.album b { font-size: 14px; font-weight: 700; line-height: 1.22; text-wrap: balance; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden }
+.album small { font-size: 13px; color: var(--mute) }
+.fresh > li { animation: settle .36s var(--ease) backwards; animation-delay: calc(var(--i, 0) * 26ms) }
 .cut { text-decoration: line-through dashed 2px; text-decoration-color: color-mix(in srgb, var(--thread) 82%, transparent) }
 .none { padding: 36px 28px; text-align: center; color: var(--mute) }
 
@@ -134,13 +146,21 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round
 .sheet h2[data-size=m], .big[data-size=m] { font-size: 26px }
 .sheet h2[data-size=s], .big[data-size=s] { font-size: 21px; line-height: 1.2; letter-spacing: -.015em }
 .sheet .why { margin-top: 10px; color: var(--mute); font-size: 17px; text-wrap: pretty }
-.hoop { display: block; margin: 18px -20px 0; touch-action: none; cursor: grab }
+.hoop { display: block; margin: 16px -20px 0; touch-action: none; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none }
+.fly { position: absolute; left: 0; top: 0; z-index: 9; pointer-events: none }
 .hint { text-align: center; color: var(--mute); font-size: 15px; margin: 12px 0 14px; min-height: 22px }
 .pair { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px; margin-top: 6px }
 .wide { display: block; width: calc(100% + 40px); margin: 12px -20px }
 
 .big { display: block; width: 100%; border: 0; background: none; outline: 0; resize: none; font-size: 30px; line-height: 1.12; font-weight: 800; letter-spacing: -.025em; padding: 4px 0; min-height: 76px; caret-color: var(--accent) }
 .big::placeholder { color: color-mix(in srgb, var(--mute) 55%, var(--paper)); opacity: 1 }
+.write { display: grid; grid-template-columns: 1fr 84px; gap: 14px; align-items: start; margin-bottom: 6px }
+.preview { width: 84px; height: 84px; border-radius: 50%; filter: drop-shadow(0 4px 5px rgb(60 4 25 / .24)) }
+.preview.swap { animation: swap .5s var(--ease) }
+.pics { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 4px -20px 10px; padding: 4px 20px }
+.pics::-webkit-scrollbar { display: none }
+.pics button { flex: none; border-radius: 50%; padding: 3px }
+.pics button[aria-pressed=true] { box-shadow: 0 0 0 2.5px var(--ink) }
 .sheet.tall { height: 94cqh }
 .sheet.tall .body { flex: 1; padding-bottom: calc(24px + var(--bottom)) }
 .seek { position: sticky; top: 0; z-index: 1; margin: 0 -20px; background: var(--paper); box-shadow: 0 1px var(--line) }
@@ -192,16 +212,18 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round
 .areas .cell { grid-row: span 2 }
 .areas b { font-weight: 700 } .areas em { font-style: normal; color: var(--mute); font-variant-numeric: tabular-nums }
 .track { grid-column: 2/-1; height: 14px; border-radius: 99px; background: var(--cloth-low); overflow: hidden; display: block }
+.fresh .track i { animation: grow .8s var(--ease) .1s backwards; transform-origin: left }
 .track i { display: block; height: 100%; border-radius: 99px; background: var(--thread); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 22%, transparent) }
-.notes li { padding: 16px 0; box-shadow: inset 0 1px var(--line); display: grid; grid-template-columns: 40px 1fr; gap: 2px 14px }
-.notes .cell { grid-row: span 3 }
+.notes li { padding: 16px 0; box-shadow: inset 0 1px var(--line); display: grid; grid-template-columns: 72px 1fr; align-content: center; gap: 2px 14px }
+.notes .pic { grid-row: span 3 }
 .notes small { font-size: 14px; color: var(--mute) }
 .notes b { font-size: 17px; font-weight: 700; line-height: 1.25 }
 .notes p { font-size: 17px; line-height: 1.4; text-wrap: pretty }
 
 /* Свято */
-.party { position: absolute; inset: 0; z-index: 8; overflow: hidden; background: var(--flood); color: var(--on-flood); clip-path: circle(0 at 50% 62%); transition: clip-path .7s var(--ease) }
-.party.on { clip-path: circle(150% at 50% 62%) }
+.party { position: absolute; inset: 0; z-index: 8; overflow: hidden; background: var(--flood); color: var(--on-flood); clip-path: circle(var(--r) at var(--x) var(--y)); transition: clip-path .62s cubic-bezier(.4, 0, .2, 1) }
+.party.on { clip-path: circle(150% at var(--x) var(--y)) }
+.party.said { clip-path: none }
 .party.off { opacity: 0; transition: opacity .25s }
 .party canvas { position: absolute; inset: 0 }
 .party .words { position: absolute; inset: auto 0 0; padding: 0 20px calc(18px + var(--bottom)); text-align: center }
@@ -253,6 +275,10 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round
 
 @keyframes rise { from { transform: translateY(100%) } }
 @keyframes fade { from { opacity: 0 } }
+@keyframes settle { from { opacity: 0; transform: translateY(14px) } }
+@keyframes grow { from { transform: scaleX(0) } }
+@keyframes swap { from { transform: scale(.7) rotate(-24deg) } 55% { transform: scale(1.07) rotate(5deg) } }
+@keyframes dangle { 20% { transform: translateY(-5px) rotate(9deg) } 50% { transform: translateY(-3px) rotate(-10deg) } 78% { transform: translateY(-3px) rotate(-1deg) } }
 @keyframes say { from { opacity: 0; transform: translateY(12px) } }
 
 /* Широкий екран: телефон на полотні */

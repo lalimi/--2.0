@@ -95,6 +95,13 @@ const Sound = (() => {
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.2, t + .03); g.gain.exponentialRampToValueAtTime(.001, t + .24);
       s.connect(f).connect(g).connect(out); s.start(t);
     },
+    // Стібок під голкою: тихий, з кожним рядом трохи вищий.
+    stitch(p) {
+      const c = ready(); if (!c) return; const t = c.currentTime, steps = [60, 62, 64, 67, 69, 72, 74, 76, 79, 81, 84, 86, 88], s = noise(c, .06), f = c.createBiquadFilter(), g = c.createGain();
+      bell(c, out, steps[Math.min(steps.length - 1, Math.floor(p * steps.length))], t, .026);
+      f.type = 'bandpass'; f.frequency.value = 3200; f.Q.value = 1.2; g.gain.setValueAtTime(.05, t); g.gain.exponentialRampToValueAtTime(.001, t + .05);
+      s.connect(f).connect(g).connect(out); s.start(t);
+    },
     tick(i = 0) { const c = ready(); if (c) bell(c, out, [72, 76, 79, 84, 88, 91, 96, 100][i % 8], c.currentTime, .05); },
   };
 })();
