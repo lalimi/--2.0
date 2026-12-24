@@ -21,10 +21,30 @@ window.Live = (() => {
     if (can('7.10')) tg.setBottomBarColor(night ? '#2a0412' : '#ffffff');
   };
   if (tg) { dress(); tg.expand?.(); if (can('7.7')) tg.disableVerticalSwipes(); tg.onEvent?.('themeChanged', dress); }
-  // Клавіатура: аркуш піднімається над нею, а не ховається під нею.
-  const vv = window.visualViewport;
-  const lift = () => { const gap = innerHeight - vv.height; root.style.setProperty('--keys', gap > 80 ? `${Math.round(gap)}px` : '0px'); if (gap > 80 && scrollY) scrollTo(0, 0); };
-  vv?.addEventListener('resize', lift);
+  // Клавіатура. Telegram на iPhone підтискає саме вікно, а деінде вона лягає поверх сторінки.
+  // Тож віднімаємо лише те, чого вікно не віддало саме: --keys. Клас typing тримається, поки клавіатура відкрита.
+  const vv = window.visualViewport, field = () => document.activeElement?.matches?.('input, textarea') ? document.activeElement : null;
+  let full = 0, wide = 0, left = 0, up = false;
+  const lift = () => {
+    if (!vv || vv.scale > 1.01) return;
+    const stage = document.querySelector('.stage'), box = stage.getBoundingClientRect(), now = field(); if (now) left = Date.now();
+    if (wide !== box.width || !now && Date.now() - left > 900) { wide = box.width; full = box.height; }
+    full = Math.max(full, box.height);
+    const given = full - box.height, keys = Math.max(0, Math.round(box.bottom - vv.offsetTop - vv.height - given)), was = up;
+    up = given > 80 || keys > 80;
+    root.style.setProperty('--keys', keys > 80 ? `${keys}px` : '0px'); root.classList.toggle('typing', up);
+    if (up && now && now !== lift.at) { lift.at = now; now.scrollIntoView({ block: now.id === 'query' ? 'start' : 'nearest' }); }
+    if (!up) lift.at = null;
+    // Safari сам прокручує сторінку до поля. У нас прокручуються лише списки, тож решту повертаємо на місце.
+    if (up || was) { if (scrollY) scrollTo(0, 0); for (const el of [stage, document.getElementById('phone'), document.getElementById('app'), document.getElementById('sheet')]) if (el.scrollTop) el.scrollTop = 0; }
+  };
+  const settle = () => { lift(); for (const ms of [60, 180, 360, 700, 1000]) setTimeout(lift, ms); };
+  if (vv) {
+    vv.addEventListener('resize', lift); vv.addEventListener('scroll', lift); addEventListener('resize', lift); tg?.onEvent?.('viewportChanged', lift);
+    document.addEventListener('focusin', settle); document.addEventListener('focusout', settle);
+    const watch = () => { new ResizeObserver(lift).observe(document.querySelector('.stage')); lift(); };
+    document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', watch) : watch();
+  }
   const buzz = ms => {
     if (!can('6.1')) return;
     if (Array.isArray(ms)) tg.HapticFeedback.notificationOccurred('success'); else tg.HapticFeedback.impactOccurred(ms > 10 ? 'medium' : 'light');

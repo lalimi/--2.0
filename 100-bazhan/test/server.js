@@ -21,7 +21,7 @@ export const boot = async (port, { keep = false } = {}) => {
     let b = ''; req.on('data', x => b += x).on('end', () => {
       const method = req.url.split('/').pop(), body = b[0] === '-' ? { form: b.length } : JSON.parse(b || '{}'), bad = fail.get(`${method}:${body.chat_id}`); calls.push({ method, body });
       res.setHeader('content-type', 'application/json');
-      res.end(JSON.stringify(bad ? { ok: false, ...bad } : { ok: true, result: method === 'getMe' ? { id: 1, username: 'sto_test_bot' } : { message_id: calls.length } }));
+      res.end(JSON.stringify(bad ? { ok: false, ...bad } : { ok: true, result: method === 'getMe' ? { id: 1, first_name: 'sto_test_bot', username: 'sto_test_bot' } : { message_id: calls.length } }));
     });
   }).listen(tgPort);
   const bin = join(root, 'node_modules/.bin/wrangler'), env = { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' };

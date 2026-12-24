@@ -105,11 +105,13 @@ const skein = id => {
 
 /* ---------- Полотно ---------- */
 let filter = null, showDone = false, search = '', hero = null, aim = null, blooming = null;
+// Висота екрана без клавіатури: полотно й нашивки не мають зменшуватися, поки хтось пише.
+const tall = () => document.documentElement.classList.contains('typing') ? Math.max(height, phone.clientHeight) : phone.clientHeight;
 const drawHero = (pending, fresh) => {
   const W = phone.clientWidth, canvas = $('canvas'), L = look();
   aim = null; $('tip').hidden = true;
   // Орнамент поступається висотою, щоб найближчі бажання було видно без прокрутки.
-  const px = Math.min(3, devicePixelRatio || 1), room = phone.clientHeight - (live ? 70 : 122) - 176 - 95;
+  const px = Math.min(3, devicePixelRatio || 1), room = tall() - (live ? 70 : 122) - 176 - 95;
   const s = Math.floor(Math.min(W, Math.max(W * .78, room / 39.5 * 39)) * px / 39) / px;
   const top5 = Math.max(9, Math.ceil(90 / s) + 1), H = Math.round(s * (top5 + 39)), cx = W / 2, x0 = cx - s / 2, cy = s * (top5 + 18.5), y0 = cy - s / 2;
   const { g, dpr } = Stitch.fit(canvas, W, H), count = done().length;
@@ -315,7 +317,7 @@ const writeWish = (editing, ask) => {
       <div class="threads" id="picks" role="group" aria-label="Нитка">${pickers(picked)}</div>
       <label class="sr" for="wish-why">Навіщо це тобі</label>
       <textarea class="field" id="wish-why" rows="1" maxlength="240" placeholder="Навіщо це тобі? Можна пропустити">${esc(editing ? editing.why : state.draft.why || '')}</textarea>
-      <button class="cta" id="wish-save">${editing ? 'Зберегти' : 'Записати'}</button>
+      <div class="foot"><button class="cta" id="wish-save">${editing ? 'Зберегти' : 'Записати'}</button></div>
     </form>`);
   paintCells(el);
   const text = $('wish-text'), why = $('wish-why');
@@ -340,7 +342,7 @@ const writeWish = (editing, ask) => {
     if (!editing) { state.draft = { text: text.value, why: why.value }; save(); }
   };
   const showAsk = () => { if ($('ask-text')) $('ask-text').textContent = ASKS[q][0]; };
-  showAsk(); check(); text.focus();
+  showAsk(); check(); text.focus({ preventScroll: true });
   text.oninput = why.oninput = check;
   text.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('wish-form').requestSubmit(); } };
   $('picks').onclick = e => { const b = e.target.closest('[data-pick]'); if (b) { picked = b.dataset.pick; byHand = true; mark(); preview(); buzz(8); } };
@@ -471,7 +473,7 @@ const wood = (g, x, y, R, dpr) => {
 // П'яльця: поки тримаєш палець, голка вишиває картинку. Відпустиш, і робота почекає.
 const SEW = 2300;
 const hoop = w => {
-  const canvas = $('hoop'), W = phone.clientWidth, R = Math.round(Math.min(120, W * .3, phone.clientHeight * .143)), H = R * 2 + 64, { g, dpr } = Stitch.fit(canvas, W, H), L = look();
+  const canvas = $('hoop'), W = phone.clientWidth, R = Math.round(Math.min(120, W * .3, tall() * .143)), H = R * 2 + 64, { g, dpr } = Stitch.fit(canvas, W, H), L = look();
   const cx = W / 2, cy = H / 2 + 5, z = R / 100, id = picOf(w), hue = color(w.thread), px = Math.min(840, Math.ceil(Satin.size(Math.min(W * .37, 150)) * dpr));
   const layer = paint => { const c = document.createElement('canvas'); c.width = canvas.width; c.height = canvas.height; const q = c.getContext('2d'); q.setTransform(dpr, 0, 0, dpr, 0, 0); paint(q); return c; };
   const base = layer(q => { q.fillStyle = L.cloth; q.fillRect(0, 0, W, H); Stitch.cloth(q, W, H, 11, cx, cy, L); });
@@ -566,7 +568,7 @@ const flight = ({ c, x, y, d }, slot, then) => {
   run.onfinish = () => { c.remove(); then(); };
 };
 const fireworks = (el, { flood, on, big, art, x: sx, y: sy, r: sr }) => {
-  const canvas = el.querySelector('canvas'), W = phone.clientWidth, H = phone.clientHeight, { g, dpr } = Stitch.fit(canvas, W, H, 2), room = H - el.querySelector('.words').offsetHeight;
+  const canvas = el.querySelector('canvas'), W = phone.clientWidth, H = tall(), { g, dpr } = Stitch.fit(canvas, W, H, 2), room = H - el.querySelector('.words').offsetHeight;
   const R = Math.min(W * .37, 150, (room - 56) / 2), cx = W / 2, cy = Math.max(R + 30, room / 2 + 6), h = W / 25, hit = Sound.HIT * 1000 + 30, hits = big ? [hit, 1590, 1950, 2370] : [hit], pulses = [430, ...hits];
   const shades = THREADS.map(t => t.day).filter(c => c !== flood && !(flood === '#d3122e' && c === '#e0142f')).concat('#ffbfd2'), kinds = ['heart', 'button', 'star', 'cross', 'leaf', 'thread', 'button', 'cross'], bits = [];
   const one = (i, o) => { const kind = kinds[i % kinds.length], c = shades[(i * 5 + (i >> 3)) % shades.length], z = 15 + Math.random() * 13; bits.push({ c, z, im: kind === 'thread' ? null : kind === 'cross' ? 1 : Satin.scrap(kind, c, Math.round(28 * dpr)), r: Math.random() * 6, w: (Math.random() - .5) * .2, f: Math.random() * 6, ...o }); };
@@ -609,6 +611,7 @@ const fireworks = (el, { flood, on, big, art, x: sx, y: sy, r: sr }) => {
   };
   const frame = () => { if (!live) return; clock = performance.now() - t0; paint(clock); requestAnimationFrame(frame); };
   calm.matches ? paint(1e5) : frame();
+  el.style.setProperty('--cy', `${Math.round(cy)}px`); el.style.setProperty('--ring', `${Math.round(R)}px`);
   requestAnimationFrame(() => el.classList.add('on'));
   setTimeout(() => { if (!live) return; el.classList.add('said'); $('party-title')?.focus({ preventScroll: true }); }, calm.matches ? 0 : hit);
   return {
@@ -642,7 +645,7 @@ const postcard = w => {
   const el = sheet('Листівка', `<canvas class="card" id="card" role="img" aria-label="Листівка з вишитою картинкою"></canvas>
     <ul class="menu"><li><button role="switch" aria-checked="true" id="card-name">Підписати саме бажання<span class="switch"></span></button></li></ul>
     ${live ? `<button class="cta" id="card-chat">Надіслати мені в чат</button>${live.stories ? '<div class="pair"><button class="ghost" id="card-story">Додати в сторіз</button></div>' : ''}` : '<p class="hint">У боті звідси листівка піде в чат або сторіз Telegram.</p>'}`);
-  const c = $('card'), wide = Math.min(phone.clientWidth - 40, phone.clientHeight * .5 * .8), paint = () => drawCard(c, w, named, 1080);
+  const c = $('card'), wide = Math.min(phone.clientWidth - 40, tall() * .5 * .8), paint = () => drawCard(c, w, named, 1080);
   c.style.width = wide + 'px'; paint(); document.fonts?.ready.then(() => c.isConnected && paint());
   $('card-name').onclick = e => { named = !named; e.currentTarget.setAttribute('aria-checked', named); paint(); };
   const send = async (b, to) => {
@@ -790,7 +793,7 @@ for (const type of ['pointerdown', 'click']) addEventListener(type, () => Sound.
 const wall = () => { const c = $('wall'); if (getComputedStyle(c).display === 'none') return; const { g } = Stitch.fit(c, innerWidth, innerHeight); Stitch.cloth(g, innerWidth, innerHeight, 22, 11, 11, look()); };
 const all = () => { refresh(); wall(); if (!$('chat').hidden) renderChat(); };
 let width = 0, height = 0;
-const sized = new ResizeObserver(() => { wall(); const typing = document.activeElement?.matches('input, textarea'); if (phone.clientWidth !== width || phone.clientHeight !== height && !typing) { width = phone.clientWidth; height = phone.clientHeight; refresh(); } });
+const sized = new ResizeObserver(() => { wall(); const typing = document.activeElement?.matches('input, textarea') || document.documentElement.classList.contains('typing'); if (phone.clientWidth !== width || phone.clientHeight !== height && !typing) { width = phone.clientWidth; height = phone.clientHeight; refresh(); } });
 const begin = () => {
   go('home'); all(); drawHero(undefined, true); width = phone.clientWidth; height = phone.clientHeight; sized.observe(phone);
   night.addEventListener('change', all);

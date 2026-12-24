@@ -184,6 +184,9 @@ button:active > .pic { transform: scale(.94) rotate(-3deg) }
 .threads button[aria-pressed=true] { box-shadow: inset 0 0 0 2.5px var(--ink) }
 .threads .cell { width: 34px; height: 34px }
 .sheet .field { margin-bottom: 14px }
+/* Головна кнопка завжди перед очима, навіть над клавіатурою */
+.foot { position: sticky; bottom: 0; z-index: 1; margin: 0 -20px; padding: 10px 20px calc(16px + var(--bottom)); background: var(--paper); box-shadow: 0 -1px var(--line) }
+.body:has(.foot) { padding-bottom: 0; scroll-padding-bottom: 92px }
 .menu button { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 54px; font-weight: 600; text-align: left; box-shadow: inset 0 -1px var(--line) }
 .menu li:last-child button { box-shadow: none }
 .menu em { font-style: normal; color: var(--mute) }
@@ -328,9 +331,20 @@ button:active > .pic { transform: scale(.94) rotate(-3deg) }
 .live :is(.tg, .about) { display: none }
 .live .gear { display: grid }
 .live .app { grid-template-rows: 1fr auto; padding-top: var(--top) }
-.live .sheet { bottom: var(--keys, 0px); max-height: calc(94cqh - var(--keys, 0px)) }
-.live .sheet.tall { height: calc(94cqh - var(--keys, 0px)) }
+.live .phone { height: calc(100% - var(--keys, 0px)) }
+/* Клавіатура відкрита: місця мало, тож лишається тільки те, що треба, щоб писати */
+.live.typing { --bottom: 0px }
+.typing .tabs { display: none }
+.typing .app { grid-template-rows: 1fr }
+.typing .sheet { max-height: calc(100cqh - 10px) }
+.typing .sheet.tall { height: calc(100cqh - 10px) }
+.typing .view { scroll-padding-top: 10px }
+.typing .party .words > :is(h2, .nth, .pair) { display: none }
+.typing .party .what { margin-bottom: 14px }
+.party canvas { transform-origin: 50% 0; transition: transform .3s var(--ease) }
+.typing .party canvas { transform: scale(.42); mask-image: radial-gradient(circle calc(var(--ring) * 1.5) at 50% var(--cy), #000 74%, transparent) }
+@container (max-height: 330px) { .typing .party canvas { visibility: hidden } }
 @media (min-width: 640px) {
   .live .stage { display: block; max-width: none; padding: 0 }
-  .live .phone { width: min(100%, 560px); height: 100%; margin: auto; border-radius: 0; box-shadow: 0 0 60px rgb(60 4 25 / .22) }
+  .live .phone { width: min(100%, 560px); height: calc(100% - var(--keys, 0px)); margin: 0 auto; border-radius: 0; box-shadow: 0 0 60px rgb(60 4 25 / .22) }
 }

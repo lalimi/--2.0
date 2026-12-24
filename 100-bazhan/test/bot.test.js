@@ -31,6 +31,7 @@ test('бот підключається сам', async () => {
   const hook = s.calls.find(c => c.method === 'setWebhook').body; assert.equal(hook.url, s.base + '/tg'); assert.match(hook.secret_token, /^[0-9a-f]{64}$/);
   assert.equal(s.calls.find(c => c.method === 'setChatMenuButton').body.menu_button.web_app.url, s.base + '/');
   assert.ok(s.calls.find(c => c.method === 'setMyProfilePhoto').body.form > 100_000);
+  assert.equal(s.calls.find(c => c.method === 'setMyName').body.name, '100 бажань');
   s.calls.length = 0; await fetch(s.base + '/api/bot'); assert.equal(s.calls.length, 0);
 });
 test('файли застосунку', async () => {

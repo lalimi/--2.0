@@ -26,7 +26,7 @@ export const hookSecret = async env => hex(await hmac(env.BOT_TOKEN, 'webhook'))
 export const fromTelegram = async (env, request) => !!env.BOT_TOKEN && same(request.headers.get('X-Telegram-Bot-Api-Secret-Token') || '', await hookSecret(env));
 
 // Підключає бота до цієї адреси. Робиться само, коли з'являється або змінюється ключ.
-const VERSION = '1';
+const VERSION = '2';
 let known = null;
 export const connect = async (env, origin, again = false) => {
   if (!env.BOT_TOKEN) return null;
@@ -39,6 +39,8 @@ export const connect = async (env, origin, again = false) => {
   if (!origin) return null;
   const me = await call(env, 'getMe');
   await call(env, 'setWebhook', { url: `${origin}/tg`, secret_token: await hookSecret(env), allowed_updates: ['message', 'callback_query', 'my_chat_member'], max_connections: 20 });
+  // Назву ставимо лише тоді, коли бота ніяк не назвали: Telegram показує замість неї адресу.
+  if (me.first_name === me.username) await call(env, 'setMyName', { name: '100 бажань' });
   await Promise.all([
     call(env, 'setMyCommands', { commands: [{ command: 'start', description: 'Відкрити полотно' }, { command: 'ask', description: 'Питання, з якого почнеться бажання' }, { command: 'remind', description: 'Щотижневе нагадування' }, { command: 'help', description: 'Як це працює' }] }),
     call(env, 'setChatMenuButton', { menu_button: { type: 'web_app', text: 'Полотно', web_app: { url: `${origin}/` } } }),
