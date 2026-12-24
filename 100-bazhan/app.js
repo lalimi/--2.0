@@ -20,14 +20,21 @@ const buzz = ms => { try { navigator.vibrate?.(ms); } catch {} };
 const KEY = 'sto-bazhan-1';
 const sample = () => SAMPLE.map(([text, thread, made, done, note], i) => ({
   n: i + 1, text, thread, made: Date.now() - made * DAY, done: done === null ? null : Date.now() - done * DAY,
-  why: done === null ? note : '', note: done === null ? '' : note, demo: 1,
+  why: done === null ? note : '', note: done === null ? '' : note, demo: 1, near: NEAR.indexOf(text) + 1,
 }));
 let state = (() => { try { const s = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(s?.wishes)) return s; } catch {} return { wishes: sample(), sound: true, draft: {} }; })();
 state.draft ??= {};
+if (!state.wishes.some(w => 'near' in w)) state.wishes.forEach(w => { if (w.demo) w.near = NEAR.indexOf(w.text) + 1; });
 Sound.on = state.sound !== false;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
 const done = () => state.wishes.filter(w => w.done).sort((a, b) => a.done - b.done);
 const open = () => state.wishes.filter(w => !w.done).sort((a, b) => a.n - b.n);
+// Найближчі: до трьох бажань, які завжди під рукою. Якщо нічого не вибрано, це ті, що чекають найдовше.
+const kept = () => open().filter(w => w.near).sort((a, b) => a.near - b.near).slice(0, 3);
+const handy = () => { const own = kept(); return own.length ? own : open().sort((a, b) => a.made - b.made).slice(0, 3); };
+// Пошук за всіма словами в будь-якому порядку. Закінчення не важить: «говерла» знайде «на Говерлу».
+const plain = t => t.toLowerCase().replace(/[’'`ʼ]/g, '');
+const seek = (list, q) => { const words = plain(q).split(/\s+/).filter(Boolean).map(x => x.length > 4 ? x.slice(0, -1) : x); return list.filter(w => { const t = plain(`${w.text} ${thread(w.thread).name}`); return words.every(x => t.includes(x)); }); };
 const layout = () => Stitch.settle(done(), open());
 const find = n => state.wishes.find(w => w.n === n);
 const freeNumber = () => { for (let n = 1; n <= TOTAL; n++) if (!find(n)) return n; return 0; };
@@ -69,10 +76,13 @@ const skein = id => {
 };
 
 /* ---------- Полотно ---------- */
-let filter = null, showDone = false, search = '', hero = null;
+let filter = null, showDone = false, search = '', hero = null, aim = null;
 const drawHero = pending => {
   const W = phone.clientWidth, canvas = $('canvas'), L = look();
-  const s = Math.floor(W * Math.min(3, devicePixelRatio || 1) / 39) / Math.min(3, devicePixelRatio || 1);
+  aim = null; $('tip').hidden = true;
+  // Орнамент поступається висотою, щоб найближчі бажання було видно без прокрутки.
+  const px = Math.min(3, devicePixelRatio || 1), room = phone.clientHeight - 122 - 176 - 95;
+  const s = Math.floor(Math.min(W, Math.max(W * .78, room / 39.5 * 39)) * px / 39) / px;
   const top5 = Math.max(9, Math.ceil(90 / s) + 1), H = Math.round(s * (top5 + 39)), cx = W / 2, x0 = cx - s / 2, cy = s * (top5 + 18.5), y0 = cy - s / 2;
   const { g, dpr } = Stitch.fit(canvas, W, H), count = done().length;
   Stitch.cloth(g, W, H, s, x0, y0, L.hole);
@@ -87,6 +97,26 @@ const drawHero = pending => {
   box.style.left = left + (String(count).length * 4 - 1) * s + 12 + 'px'; box.style.top = top - 4 + 'px';
   canvas.setAttribute('aria-label', `Вишитий орнамент: ${count} ${pl(count, 'стібок', 'стібки', 'стібків')} зі ста`);
 };
+// Дотик до полотна спершу називає бажання, і лише потім відкриває його.
+const point = slot => {
+  const el = $('tip');
+  if (slot === null) { if (aim !== null) drawHero(); return; }
+  if (slot === aim) return;
+  aim = slot; buzz(6);
+  const w = layout()[slot], { g, W, H, s, x0, y0, dpr, still } = hero, spots = Stitch.orbits[slot], paint = w ? color(w.thread) : look().number;
+  g.clearRect(0, 0, W, H); g.globalAlpha = .34; g.drawImage(still, 0, 0, W, H); g.globalAlpha = 1;
+  g.lineCap = 'round';
+  spots.forEach(([x, y]) => {
+    const X = x0 + x * s, Y = y0 + y * s, o = s * .3;
+    if (w?.done) return Stitch.cross(g, X, Y, s, paint, dpr, 1.7);
+    if (w) { Stitch.line(g, X - o, Y - o, X + s + o, Y + s + o, paint, s * .3); Stitch.line(g, X + s + o, Y - o, X - o, Y + s + o, paint, s * .3); return; }
+    g.strokeStyle = paint; g.lineWidth = s * .2; g.strokeRect(X - o / 2, Y - o / 2, s + o, s + o);
+  });
+  el.innerHTML = w ? `${cell(w)}<span><b>${esc(w.text)}</b><small>${w.done ? `Збулося, ${date(w.done)}` : esc(thread(w.thread).name)}</small></span><i>Відкрити</i>` : '<span><b>Вільне місце</b><small>Сюди ляже наступне бажання</small></span><i>Записати</i>';
+  el.classList.toggle('bare', !w);
+  el.hidden = false; paintCells(el);
+};
+const openSlot = slot => { const w = layout()[slot]; drawHero(); w ? showWish(w) : writeWish(); };
 // Новий стібок лягає на полотно, хрестик за хрестиком.
 const stitchIn = slot => {
   if (calm.matches) return drawHero();
@@ -110,13 +140,19 @@ const stitchIn = slot => {
 const row = w => `<li><button data-wish="${w.n}" style="--thread:${Stitch.isPale(color(w.thread)) && !dark() ? '#c98fa4' : color(w.thread)}">${cell(w)}<span><b${w.done ? ' class="cut"' : ''}>${esc(w.text)}</b><small>${w.done ? `${date(w.done)}, за ${days(Math.max(1, gap(w.made, w.done)))}` : `${esc(thread(w.thread).name)}, ${gap(w.made, Date.now()) ? days(gap(w.made, Date.now())) + ' у списку' : 'записано сьогодні'}`}</small></span><i>${w.n}</i></button></li>`;
 
 const renderList = () => {
-  const all = showDone ? done().reverse() : open(), q = search.trim().toLowerCase();
-  const items = all.filter(w => (!filter || w.thread === filter) && (!q || w.text.toLowerCase().includes(q)));
+  const q = search.trim(), all = seek(showDone ? done().reverse() : open(), q);
+  const items = all.filter(w => !filter || w.thread === filter);
   $('list').innerHTML = items.map(row).join('') || (state.wishes.length ? `<li class="none">${q ? 'Такого бажання на полотні немає.' : showDone ? 'На цій нитці ще нічого не вишито.' : 'На цій нитці поки порожньо.'}</li>` : '');
   paintCells($('list'));
   const left = free(), three = ASKS.slice(state.wishes.length % 4 * 3).concat(ASKS).slice(0, 3);
   $('rest').innerHTML = (left && !showDone ? `<div class="free"><h3>${state.wishes.length ? `Ще ${left} ${pl(left, 'вільне місце', 'вільні місця', 'вільних місць')}` : 'Почни з будь-якого'}</h3><p>${state.wishes.length ? 'Питання, з яких часто починається нове бажання:' : 'Велике чи дрібне, сто збереться не за один вечір. Можна відштовхнутися від питання:'}</p><ul>${three.map(a => `<li><button data-ask="${ASKS.indexOf(a)}">${esc(a[0])}</button></li>`).join('')}</ul></div>` : '')
     + (state.wishes.some(w => w.demo) ? '<p class="sample">Це прототип, бажання вигадані для прикладу.</p>' : '');
+};
+const renderNear = () => {
+  const list = handy(), n = open().length;
+  $('near').hidden = !list.length;
+  $('near').innerHTML = `<div class="cap"><h3>${kept().length ? 'Найближчі' : 'Чекають найдовше'}</h3><button data-all>Усі ${n}</button></div><ul class="list">${list.map(w => `<li class="do"><button data-wish="${w.n}">${cell(w)}<b>${esc(w.text)}</b></button><button class="yes" data-yes="${w.n}" aria-label="Збулося: ${esc(w.text)}">Збулося</button></li>`).join('')}</ul>`;
+  paintCells($('near'));
 };
 const renderHome = () => {
   const d = done().length, o = open().length, f = free();
@@ -124,10 +160,11 @@ const renderHome = () => {
   $('count-text').innerHTML = state.wishes.length ? 'зі 100 бажань<br>вже є' : 'зі 100. Полотно<br>чекає на тебе';
   $('count-sub').textContent = state.wishes.length ? `${o} попереду, ${f} ${pl(f, 'вільне місце', 'вільні місця', 'вільних місць')}` : 'Перше бажання ляже в самий центр';
   $('skeins').innerHTML = THREADS.map(t => `<button data-thread="${t.id}" aria-pressed="${filter === t.id}">${skein(t.id)}${esc(t.name)}</button>`).join('');
-  $('seg-open').textContent = `Попереду ${o}`; $('seg-done').textContent = `Здійснені ${d}`;
+  $('seg-open').textContent = `Попереду ${o}`; $('seg-done').textContent = `Збулися ${d}`;
   $('seg-open').setAttribute('aria-pressed', !showDone); $('seg-done').setAttribute('aria-pressed', showDone);
   $('try-big').textContent = `Дійти до ${goal()?.[1] || 'сотні'}`;
-  renderList();
+  $('tabs').classList.toggle('blank', !o);
+  renderNear(); renderList();
 };
 
 /* ---------- Шлях ---------- */
@@ -145,7 +182,7 @@ const renderPath = () => {
     + (n ? `<div class="block"><h3>Від «хочу» до «є»</h3><div class="span"><strong>${mean}</strong><p>${pl(mean, 'день', 'дні', 'днів')} у середньому минає, перш ніж бажання збувається</p></div>
       <ul class="runs"><li><b>${days(fast.d)}</b><span>Найшвидше: ${esc(fast.w.text)}</span></li>${slow !== fast ? `<li><b>${days(slow.d)}</b><span>Найдовше: ${esc(slow.w.text)}</span></li>` : ''}</ul></div>` : '')
     + (state.wishes.length ? `<div class="block areas"><h3>Де збувається найбільше</h3><ul>${areas.filter(a => a.all).map(a => `<li style="--thread:${color(a.t.id)}">${cell({ thread: a.t.id, done: a.got })}<b>${esc(a.t.name)}</b><em>${a.got} з ${a.all}</em><span class="track"><i style="width:${a.got / a.all * 100}%"></i></span></li>`).join('')}</ul></div>` : '')
-    + (notes.length ? `<div class="block notes"><h3>Як це було</h3><ul>${notes.map(w => `<li>${cell(w)}<small>${date(w.done)}</small><b>${esc(w.text)}</b><p>${esc(w.note)}</p></li>`).join('')}</ul></div>` : '') + (n ? '' : `<div class="block"><div class="free" style="margin:0"><h3>${state.wishes.length ? 'Щось уже збулося?' : 'Спершу запиши перше бажання'}</h3><p>${state.wishes.length ? 'Знайди його на полотні й проведи нитку. Далі сюди додасться місяць, час очікування і твої нотатки.' : 'Через місяць буде цікаво повернутися сюди й порівняти.'}</p><button class="cta" data-go="${state.wishes.length ? 'home' : 'add'}">${state.wishes.length ? 'До полотна' : 'Записати'}</button></div></div>`) + '<div class="block"></div>';
+    + (notes.length ? `<div class="block notes"><h3>Як це було</h3><ul>${notes.map(w => `<li>${cell(w)}<small>${date(w.done)}</small><b>${esc(w.text)}</b><p>${esc(w.note)}</p></li>`).join('')}</ul></div>` : '') + (n ? '' : `<div class="block"><div class="free" style="margin:0"><h3>${state.wishes.length ? 'Щось уже збулося?' : 'Спершу запиши перше бажання'}</h3><p>${state.wishes.length ? 'Знайди його і проведи нитку. Далі сюди додасться місяць, час очікування і твої нотатки.' : 'Через місяць буде цікаво повернутися сюди й порівняти.'}</p><button class="cta" data-go="${state.wishes.length ? 'came' : 'add'}">${state.wishes.length ? 'Збулося' : 'Записати'}</button></div></div>`) + '<div class="block"></div>';
   if ($('path').hidden) return;
   paintCells($('path'));
   const W = phone.clientWidth, most = Math.max(5, n), s = Math.min((W - 32) / 12, 220 / most), H = Math.round((most + .9) * s + 34), x0 = (W - s * 12) / 2, base = H - 32, L = look();
@@ -174,7 +211,7 @@ const sheet = (label, html) => {
   clearTimeout(shutTimer); hush();
   if (fresh) back = document.activeElement;
   el.innerHTML = `<div class="grab"><span>${label}</span><button data-close>Закрити</button></div><div class="body">${html}</div>`;
-  el.classList.remove('away'); el.style.transform = ''; el.hidden = false; $('scrim').hidden = false; quiet(true);
+  el.className = 'sheet'; el.style.transform = ''; el.hidden = false; $('scrim').hidden = false; quiet(true);
   if (!fresh) { el.style.animation = 'none'; requestAnimationFrame(() => el.style.animation = ''); }
   el.tabIndex = -1; el.focus({ preventScroll: true });
   return el;
@@ -263,7 +300,8 @@ const showWish = w => {
     ${was ? `<p class="hint">${date(was)}. Від «хочу» до «є» ${pl(Math.max(1, gap(w.made, was)), 'минув', 'минуло', 'минуло')} ${days(Math.max(1, gap(w.made, was)))}</p>
       <label class="sr" for="memory">Як це було</label><textarea class="field" id="memory" rows="2" maxlength="280" placeholder="Як це було? Кілька слів на згадку">${esc(w.note)}</textarea>
       <button class="cta" id="to-card">Зробити листівку</button><div class="pair"><button class="ghost" id="unpick">Розпороти стібок</button></div>`
-    : `<p class="hint" id="hint" role="status">Збулося? Проведи нитку пальцем</p><button class="cta" id="came">Здійснилося</button>
+    : `<p class="hint" id="hint" role="status">Проведи нитку пальцем або натисни</p><button class="cta" id="came">Збулося</button>
+      <ul class="menu keep"><li><button role="switch" aria-checked="${!!w.near}" id="keep">Тримати в найближчих<span class="switch"></span></button></li></ul>
       <div class="pair"><button class="ghost" id="edit">Змінити</button><button class="ghost" id="drop">Видалити</button></div>`}`);
   const kick = hoop(w, el);
   if (was) {
@@ -273,9 +311,45 @@ const showWish = w => {
     $('unpick').onclick = () => { w.done = null; save(); refresh(); shut(() => toast('Стібок розпорото, бажання знову попереду', 'Повернути', () => { w.done = was; save(); refresh(); })); };
   } else {
     $('came').onclick = () => { $('came').disabled = true; kick(); };
+    $('keep').onclick = e => {
+      const full = kept(); w.near = w.near ? 0 : Date.now(); delete w.demo;
+      if (w.near && full.length > 2) { full[0].near = 0; toast(`Найближчих може бути три. Прибрано «${full[0].text}»`); }
+      e.currentTarget.setAttribute('aria-checked', !!w.near); buzz(8); save(); renderHome();
+    };
     $('edit').onclick = () => writeWish(w);
     $('drop').onclick = () => { const i = state.wishes.indexOf(w); state.wishes.splice(i, 1); save(); refresh(); shut(() => toast('Бажання видалено', 'Повернути', () => { if (find(w.n)) w.n = freeNumber(); state.wishes.splice(i, 0, w); save(); refresh(); })); };
   }
+};
+
+// Кнопка «Збулося» біля бажання: нитка проходить сама.
+const comeTrue = w => {
+  showWish(w);
+  setTimeout(() => { const b = $('came'); if (b && !b.disabled && !$('sheet').classList.contains('away')) b.click(); }, calm.matches ? 0 : 480);
+};
+// Знайти бажання, яке збулося: пошук, нитки, увесь список.
+const pick = () => {
+  const list = open(); if (!list.length) return state.wishes.length ? toast('Усе записане вже збулося', 'Записати', () => writeWish()) : writeWish();
+  let only = null; const first = kept(), sorted = [...first, ...list.filter(w => !first.includes(w))];
+  const el = sheet(`${list.length} ${pl(list.length, 'бажання', 'бажання', 'бажань')} попереду`, `
+    <form class="seek" id="seek-form"><label class="sr" for="seek">Що збулося?</label><input class="big" id="seek" type="search" enterkeyhint="search" maxlength="120" placeholder="Що збулося?" autocomplete="off">
+      <div class="chips" role="group" aria-label="Нитка">${THREADS.filter(t => list.some(w => w.thread === t.id)).map(t => `<button type="button" data-only="${t.id}" aria-pressed="false">${cell({ thread: t.id, done: 1 })}${esc(t.name)}</button>`).join('')}</div></form>
+    <ul class="list" id="found"></ul>`);
+  el.classList.add('tall'); paintCells(el);
+  const text = $('seek'), found = $('found'), hits = () => seek(sorted, text.value).filter(w => !only || w.thread === only);
+  const show = () => {
+    const items = hits(), q = text.value.trim();
+    found.innerHTML = items.map(row).join('') || `<li class="free"><h3>Такого в списку немає</h3><p>${q && free() ? 'Буває, збувається й те, чого не записували.' : 'Спробуй інше слово.'}</p>${q && free() ? '<button type="button" class="cta" data-new>Записати й вишити</button>' : ''}</li>`;
+    paintCells(found);
+  };
+  show();
+  text.oninput = () => { show(); el.lastElementChild.scrollTop = 0; };
+  $('seek-form').onsubmit = e => { e.preventDefault(); const items = hits(); if (items.length === 1) showWish(items[0]); else text.blur(); };
+  el.querySelector('.chips').onclick = e => { const b = e.target.closest('[data-only]'); if (!b) return; only = only === b.dataset.only ? null : b.dataset.only; el.querySelectorAll('[data-only]').forEach(x => x.setAttribute('aria-pressed', x.dataset.only === only)); show(); el.lastElementChild.scrollTop = 0; };
+  found.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.wish) return showWish(find(+b.dataset.wish));
+    const value = text.value.trim(); showWish(addWish(value[0].toUpperCase() + value.slice(1), only || guess(value)));
+  };
 };
 
 // П'яльця: два стібки навхрест, які можна провести пальцем.
@@ -354,10 +428,10 @@ const fulfil = w => {
   const n = done().length, mark = MARKS[n], [flood, on, stitch] = PARTY[w.thread] || PARTY.love, el = $('party');
   $('sheet').hidden = true; $('sheet').innerHTML = ''; $('scrim').hidden = true; quiet(true); go('home');
   el.style.setProperty('--flood', flood); el.style.setProperty('--on-flood', on); el.className = 'party'; el.hidden = false;
-  el.innerHTML = `<canvas aria-hidden="true"></canvas><div class="words"><h2 id="party-title" tabindex="-1">${mark || 'Здійснилося'}</h2>
+  el.innerHTML = `<canvas aria-hidden="true"></canvas><div class="words"><h2 id="party-title" tabindex="-1">${mark || 'Збулося!'}</h2>
     <p class="what" data-size="${size(w.text)}"><span>${esc(w.text)}</span></p><p class="nth">${n}-й стібок на полотні</p>
     <textarea class="field" id="party-note" rows="2" maxlength="280" aria-label="Як це було" placeholder="Як це було? Кілька слів на згадку"></textarea>
-    <button class="cta" id="party-ok">Показати на полотні</button><button class="ghost" id="party-card">Зробити листівку</button></div>`;
+    <button class="cta" id="party-ok">Показати на полотні</button><div class="pair"><button class="ghost" id="party-card">Зробити листівку</button><button class="ghost" id="party-undo">Ще не збулося</button></div></div>`;
   const slot = layout().indexOf(w); render(); drawHero(slot); $('home').scrollTop = 0;
   const stop = fireworks(el, { flood, on, stitch, big: !!mark });
   Sound.fanfare(!!mark); buzz([30, 60, 30, 60, 30, 90, 160]);
@@ -368,6 +442,7 @@ const fulfil = w => {
   };
   $('party-ok').onclick = () => close(() => stitchIn(slot));
   $('party-card').onclick = () => close(() => { drawHero(); postcard(w); });
+  $('party-undo').onclick = () => close(() => { w.done = null; save(); refresh(); toast('Бажання знову попереду'); });
   el.close = () => $('party-ok').click();
 };
 const fireworks = (el, { flood, on, stitch, big }) => {
@@ -445,13 +520,13 @@ let log = null;
 const chatStart = () => [
   { t: 'Привіт! Тут живуть твої 100 бажань. Напиши будь-яке одним повідомленням, і воно з’явиться на полотні.' },
   ...(find(64)?.demo ? [{ me: 1, t: find(64).text }, { t: 'Записано під № 64, нитка «Мандри».' }] : []),
-  { card: 1, t: done().length ? `Твоє полотно цього тижня: ${done().length} ${pl(done().length, 'стібок', 'стібки', 'стібків')}, ${open().length} ${pl(open().length, 'бажання', 'бажання', 'бажань')} попереду. Може, якесь уже збулося?` : 'Полотно ще чисте. Перше бажання ляже в самий центр.', keys: [['Відкрити полотно', 'app']] },
+  { card: 1, t: done().length ? `Твоє полотно цього тижня: ${done().length} ${pl(done().length, 'стібок', 'стібки', 'стібків')}, ${open().length} ${pl(open().length, 'бажання', 'бажання', 'бажань')} попереду. Може, якесь уже збулося?` : 'Полотно ще чисте. Перше бажання ляже в самий центр.', keys: [...handy().map(w => [`${w.text}: збулося`, `yes:${w.n}`]), ['Відкрити полотно', 'app']], tall: 1 },
 ];
 const renderChat = () => {
   log ??= chatStart();
   const el = $('chat');
   el.innerHTML = `<header><canvas class="cell" data-cell="love" data-done="1" aria-hidden="true"></canvas><div><b>100 бажань</b><small>бот</small></div></header>
-    <div class="log" id="log" aria-live="polite">${log.map((m, i) => `<div class="msg${m.me ? ' me' : ''}"${i < log.length - 1 ? ' style="animation:none"' : ''}><div>${m.card ? '<canvas data-card aria-hidden="true"></canvas>' : ''}${esc(m.t)}</div>${m.keys ? `<div class="keys">${m.keys.map(([name, act]) => `<button data-act="${act}" data-i="${i}">${esc(name)}</button>`).join('')}</div>` : ''}</div>`).join('')}</div>
+    <div class="log" id="log" aria-live="polite">${log.map((m, i) => `<div class="msg${m.me ? ' me' : ''}"${i < log.length - 1 ? ' style="animation:none"' : ''}><div>${m.card ? '<canvas data-card aria-hidden="true"></canvas>' : ''}${esc(m.t)}</div>${m.keys ? `<div class="keys${m.tall ? ' tall' : ''}">${m.keys.map(([name, act]) => `<button data-act="${act}" data-i="${i}">${esc(name)}</button>`).join('')}</div>` : ''}</div>`).join('')}</div>
     <form id="chat-form"><button type="button" class="open" data-act="app">Полотно</button><input id="chat-text" aria-label="Повідомлення" placeholder="Напиши бажання" maxlength="120" autocomplete="off"><button class="send" aria-label="Надіслати"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-5 17-4-7z"/></svg></button></form>`;
   paintCells(el);
   el.querySelectorAll('[data-card]').forEach(c => { drawCard(c, null, false, 640); c.style.width = 'calc(100% + 24px)'; });
@@ -469,13 +544,14 @@ const hideChat = () => { $('chat').hidden = true; $('app').inert = false; };
 $('chat').addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   if (b.dataset.act === 'app') return hideChat();
+  if (b.dataset.act.startsWith('yes:')) { const w = find(+b.dataset.act.slice(4)); hideChat(); log = null; if (w && !w.done) comeTrue(w); return; }
   const [n, id] = b.dataset.act.split(':'), w = find(+n), m = log[b.dataset.i]; if (!w) return;
   w.thread = id; delete w.demo; save(); refresh(); m.t = `№ ${w.n} на полотні, нитка «${thread(id).name}». Вільних місць: ${free()}.`; m.keys = [['Відкрити полотно', 'app']]; renderChat();
 });
 
 /* ---------- Меню перегляду ---------- */
 const nextUp = () => open().find(w => w.n === 25) || open()[0];
-const tryStitch = () => { hideChat(); const w = nextUp(); w ? showWish(w) : toast('Спершу запиши бажання', 'Записати', () => writeWish()); };
+const tryStitch = () => { hideChat(); pick(); };
 const tryBig = () => {
   hideChat(); const g = goal(); if (!g) return toast('Уся сотня вже вишита');
   if (state.wishes.length < g[0]) return toast(`Для цього треба ${g[0]} записаних бажань`);
@@ -514,12 +590,18 @@ const showMenu = () => {
 };
 
 /* ---------- Події ---------- */
-$('canvas').addEventListener('click', e => {
-  const r = e.currentTarget.getBoundingClientRect(), slot = Stitch.hit((e.clientX - r.left - hero.cx) / hero.s, (e.clientY - r.top - hero.cy) / hero.s);
-  if (slot === null) return; const w = layout()[slot]; buzz(8); w ? showWish(w) : writeWish();
-});
+const at = e => { const r = $('canvas').getBoundingClientRect(); return Stitch.hit((e.clientX - r.left - hero.cx) / hero.s, (e.clientY - r.top - hero.cy) / hero.s); };
+let mouse = false, from = null;
+$('canvas').addEventListener('pointerdown', e => { mouse = e.pointerType === 'mouse'; from = [e.clientX, e.clientY]; });
+$('canvas').addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || from && Math.abs(e.clientX - from[0]) > 8) { const slot = at(e); if (slot !== null) point(slot); } });
+for (const end of ['pointerup', 'pointercancel']) $('canvas').addEventListener(end, () => { from = null; });
+$('canvas').addEventListener('click', e => { const slot = at(e); slot !== null && (mouse || slot === aim) ? openSlot(slot) : point(slot); });
+$('canvas').parentElement.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') point(null); });
+$('tip').onclick = () => openSlot(aim);
 $('home').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.yes) return comeTrue(find(+b.dataset.yes));
+  if ('all' in b.dataset) return pick();
   if (b.dataset.wish) return showWish(find(+b.dataset.wish));
   if (b.dataset.ask) return writeWish(null, +b.dataset.ask);
   if (b.dataset.thread) { filter = filter === b.dataset.thread ? null : b.dataset.thread; $('skeins').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x.dataset.thread === filter)); return renderList(); }
@@ -527,10 +609,10 @@ $('home').addEventListener('click', e => {
 const seg = v => { showDone = v; $('seg-open').setAttribute('aria-pressed', !v); $('seg-done').setAttribute('aria-pressed', v); renderList(); };
 $('seg-open').onclick = () => seg(false); $('seg-done').onclick = () => seg(true);
 $('find').onclick = () => { const q = $('query'); q.hidden = !q.hidden; $('find').setAttribute('aria-expanded', !q.hidden); if (q.hidden) { q.value = search = ''; renderList(); } else q.focus(); };
-$('path').addEventListener('click', e => { const to = e.target.closest('[data-go]')?.dataset.go; if (to) to === 'add' ? writeWish() : go(to); });
+$('path').addEventListener('click', e => { const to = e.target.closest('[data-go]')?.dataset.go; if (to) to === 'add' ? writeWish() : pick(); });
 $('query').oninput = e => { search = e.target.value; renderList(); };
 $('tab-home').onclick = () => { if (!$('home').hidden) $('home').scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' }); go('home'); };
-$('tab-path').onclick = () => go('path'); $('tab-add').onclick = () => writeWish();
+$('tab-path').onclick = () => go('path'); $('tab-add').onclick = () => writeWish(); $('tab-came').onclick = pick;
 $('tg-close').onclick = showChat; $('tg-more').onclick = showMenu; $('scrim').onclick = () => shut();
 $('sheet').addEventListener('click', e => { if (e.target.closest('[data-close]')) shut(); });
 $('try-stitch').onclick = tryStitch; $('try-big').onclick = tryBig; $('try-chat').onclick = showChat; $('try-full').onclick = showFull;
@@ -541,9 +623,9 @@ addEventListener('pointerdown', () => Sound.unlock(), { once: true });
 
 const wall = () => { const c = $('wall'); if (getComputedStyle(c).display === 'none') return; const { g } = Stitch.fit(c, innerWidth, innerHeight); Stitch.cloth(g, innerWidth, innerHeight, 22, 11, 11, look().hole); };
 const all = () => { refresh(); wall(); if (!$('chat').hidden) renderChat(); };
-let width = 0;
-const sized = new ResizeObserver(() => { wall(); if (phone.clientWidth !== width) { width = phone.clientWidth; refresh(); } });
-go('home'); all(); width = phone.clientWidth; sized.observe(phone);
+let width = 0, height = 0;
+const sized = new ResizeObserver(() => { wall(); const typing = document.activeElement?.matches('input, textarea'); if (phone.clientWidth !== width || phone.clientHeight !== height && !typing) { width = phone.clientWidth; height = phone.clientHeight; refresh(); } });
+go('home'); all(); width = phone.clientWidth; height = phone.clientHeight; sized.observe(phone);
 night.addEventListener('change', all);
 const themed = new MutationObserver(all); themed.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 document.fonts?.ready.then(renderPath);

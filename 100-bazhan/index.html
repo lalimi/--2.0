@@ -19,7 +19,7 @@
     <p>Мінізастосунок у Telegram. Записуєш сто бажань, а коли щось збувається, закреслюєш його ниткою. З&nbsp;хрестиків поволі виростає орнамент, якого більше ні&nbsp;в&nbsp;кого немає.</p>
     <h2>Спробуй у телефоні поруч</h2>
     <ul>
-      <li><button id="try-stitch">Здійснити бажання</button></li>
+      <li><button id="try-stitch">Знайти й закрити бажання</button></li>
       <li><button id="try-big">Дійти до чверті полотна</button></li>
       <li><button id="try-add">Записати нове</button></li>
       <li><button id="try-path">Подивитися свій шлях</button></li>
@@ -41,8 +41,10 @@
         <div class="hero">
           <canvas id="canvas" role="img"></canvas>
           <h2 class="count"><span class="sr" id="count-sr"></span><span id="count-text" aria-hidden="true"></span><small id="count-sub"></small></h2>
+          <button class="tip" id="tip" hidden></button>
         </div>
         <div class="paper">
+          <section class="near" id="near" aria-label="Бажання, до яких найближче"></section>
           <div class="skeins" id="skeins" role="group" aria-label="Нитки: сфери життя"></div>
           <div class="bar">
             <div class="seg" role="group" aria-label="Які бажання показати">
@@ -58,10 +60,11 @@
 
       <section class="view" id="path" hidden></section>
 
-      <nav class="tabs" aria-label="Розділи">
+      <nav class="tabs" id="tabs" aria-label="Розділи й дії">
         <button id="tab-home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l5 5M9 4L4 9M15 4l5 5M20 4l-5 5M4 15l5 5M9 15l-5 5M15 15l5 5M20 15l-5 5"/></svg>Полотно</button>
-        <button id="tab-add" class="main"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Записати</button>
         <button id="tab-path"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-5M12 20V9M19 20V4"/></svg>Шлях</button>
+        <button id="tab-add"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Записати</button>
+        <button id="tab-came" class="main"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke-width="4"/></svg>Збулося</button>
       </nav>
     </div>
 

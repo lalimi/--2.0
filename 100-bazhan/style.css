@@ -40,7 +40,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round
 .tg svg { width: 22px; height: 22px }
 .tg strong { font-size: 17px; font-weight: 700 }
 
-@container (max-width: 345px) { .tg button span { display: none } .tg button:first-child { min-width: 44px } }
+@container (max-width: 345px) { .tabs:not(.blank) { grid-template-columns: 1fr .8fr 1.12fr 1.5fr } .tabs { gap: 4px; padding-left: 6px; padding-right: 8px } .tabs button { font-size: 12px } .tabs .main svg { display: none }  .tg button span { display: none } .tg button:first-child { min-width: 44px } }
 
 .view { overflow-y: auto; overflow-x: clip; overscroll-behavior: contain; scrollbar-width: none; background: var(--paper) }
 .view::-webkit-scrollbar { display: none }
@@ -53,7 +53,19 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round
 .count small { display: block; margin-top: 5px; font-size: 14px; font-weight: 600; letter-spacing: 0; color: var(--mute) }
 :root .count small { color: light-dark(#6d2f45, #e6b3c4) }
 
-.paper { background: var(--paper); padding: 18px 0 28px }
+.tip { position: absolute; left: 12px; right: 12px; top: 4px; display: grid; grid-template-columns: 40px 1fr auto; gap: 12px; align-items: center; text-align: left; padding: 10px 16px 10px 10px; min-height: 60px; border-radius: 16px; background: var(--paper); box-shadow: 0 0 0 2px var(--ink); animation: say .22s var(--ease) }
+.tip:not([hidden]) { display: grid }
+.hero:has(.tip:not([hidden])) .count { opacity: 0 }
+.tip.bare { grid-template-columns: 1fr auto; padding-left: 18px }
+.tip b { display: block; font-size: 17px; font-weight: 700; line-height: 1.22; text-wrap: pretty }
+.tip small { font-size: 14px; font-weight: 600; color: var(--mute) }
+.tip i { font-style: normal; font-weight: 700; font-size: 15px; color: var(--accent) }
+
+.paper { background: var(--paper); padding: 10px 0 28px }
+.near { padding-bottom: 14px }
+.cap { display: flex; align-items: center; justify-content: space-between; padding: 0 6px 0 16px }
+.cap h3 { font-size: 22px; line-height: 1.12; font-weight: 800; letter-spacing: -.015em }
+.cap button { min-height: 44px; padding: 0 10px; font-weight: 700; color: var(--accent) }
 .skeins { display: flex; gap: 4px; padding: 2px 12px 0; overflow-x: auto; scrollbar-width: none }
 .skeins::-webkit-scrollbar { display: none }
 .skeins button { flex: 0 0 82px; display: grid; justify-items: center; gap: 4px; padding: 10px 4px 9px; border-radius: 16px; font-size: 13px; font-weight: 600; line-height: 1.15; color: var(--mute); align-content: start; transition: background .2s }
@@ -79,6 +91,11 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round
 .list b { display: block; font-size: 17px; font-weight: 600; line-height: 1.28; text-wrap: pretty }
 .list small { display: block; font-size: 14px; color: var(--mute); margin-top: 1px }
 .list i { font-style: normal; font-size: 14px; color: var(--mute); font-variant-numeric: tabular-nums }
+.list .do { display: grid; grid-template-columns: 1fr auto; align-items: center; padding-right: 16px }
+.list .do + .do { box-shadow: inset 0 1px var(--line) }
+.list .do button { grid-template-columns: 40px 1fr; padding-right: 12px; min-height: 60px; box-shadow: none }
+.list .do .yes { display: block; width: auto; min-height: 44px; padding: 0 16px; border-radius: 999px; background: var(--cloth-low); color: var(--accent); font-size: 15px; font-weight: 700; text-align: center; transition: transform .14s var(--ease), background .15s, color .15s }
+.list .do .yes:active { transform: scale(.95); background: var(--accent); color: var(--on-accent) }
 .cell { width: 40px; height: 40px; border-radius: 8px; background: var(--cloth); display: block }
 .cut { text-decoration: line-through dashed 2px; text-decoration-color: color-mix(in srgb, var(--thread) 82%, transparent) }
 .none { padding: 36px 28px; text-align: center; color: var(--mute) }
@@ -90,11 +107,13 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round
 .sample { padding: 20px 24px 0; font-size: 14px; color: var(--mute); text-align: center }
 
 /* Низ */
-.tabs { display: grid; grid-template-columns: 1fr 1.35fr 1fr; gap: 6px; align-items: center; padding: 8px 12px calc(8px + var(--bottom)); background: var(--paper); box-shadow: 0 -1px var(--line); position: relative; z-index: 2 }
+.tabs { display: grid; grid-template-columns: 1fr 1fr 1fr 1.9fr; gap: 6px; align-items: center; padding: 8px 12px calc(8px + var(--bottom)); background: var(--paper); box-shadow: 0 -1px var(--line); position: relative; z-index: 2 }
 .tabs button { min-height: 52px; border-radius: 999px; font-size: 13px; font-weight: 700; color: var(--mute); display: grid; justify-items: center; align-content: center; gap: 2px }
 .tabs svg { width: 22px; height: 22px }
 .tabs [aria-current=page] { color: var(--ink) }
-.tabs .main { background: var(--accent); color: var(--on-accent); font-size: 16px; display: flex; align-items: center; justify-content: center; gap: 6px }
+.tabs .main, .tabs.blank #tab-add { background: var(--accent); color: var(--on-accent); font-size: 16px; display: flex; align-items: center; justify-content: center; gap: 6px }
+.tabs.blank { grid-template-columns: 1fr 1fr 2.6fr }
+.tabs.blank #tab-came { display: none }
 .cta { width: 100%; min-height: 54px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 17px; font-weight: 700; padding: 0 20px }
 .cta, .tabs .main, .ghost { transition: transform .14s var(--ease), opacity .15s }
 .cta:active, .tabs .main:active, .ghost:active { transform: scale(.97) }
@@ -122,6 +141,21 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round
 
 .big { display: block; width: 100%; border: 0; background: none; outline: 0; resize: none; font-size: 30px; line-height: 1.12; font-weight: 800; letter-spacing: -.025em; padding: 4px 0; min-height: 76px; caret-color: var(--accent) }
 .big::placeholder { color: color-mix(in srgb, var(--mute) 55%, var(--paper)); opacity: 1 }
+.sheet.tall { height: 94cqh }
+.sheet.tall .body { flex: 1; padding-bottom: calc(24px + var(--bottom)) }
+.seek { position: sticky; top: 0; z-index: 1; margin: 0 -20px; background: var(--paper); box-shadow: 0 1px var(--line) }
+.seek .big { min-height: 56px; padding: 4px 20px 8px; appearance: none }
+.seek .big::-webkit-search-cancel-button { display: none }
+.chips { display: flex; gap: 6px; padding: 2px 20px 14px; overflow-x: auto; scrollbar-width: none }
+.chips::-webkit-scrollbar { display: none }
+.chips button { flex: none; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 16px 4px 6px; border-radius: 999px; font-size: 15px; font-weight: 600; background: var(--cloth-low) }
+.chips .cell { width: 32px; height: 32px; border-radius: 50% }
+.chips button[aria-pressed=true] { background: var(--ink); color: var(--paper) }
+.sheet .list { margin: 0 -20px }
+.sheet .list button { padding: 11px 20px }
+.sheet .list .free { margin: 20px }
+.sheet .list .free .cta { display: block; text-align: center; min-height: 54px; padding: 0 20px; box-shadow: none }
+.keep { margin-top: 8px }
 .ask { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; background: var(--cloth-low); border-radius: 16px; padding: 8px 8px 8px 16px; margin: 8px 0 18px }
 .ask p { font-size: 15px; font-weight: 600; line-height: 1.3 }
 .ask .icon { background: var(--paper) }
@@ -187,7 +221,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round
 .party .field:focus { border-color: var(--on-flood) }
 .party .field::placeholder { color: inherit; opacity: .8 }
 .party .cta { background: var(--on-flood); color: var(--flood) }
-.party .ghost { margin-top: 4px; width: 100% }
+.party .ghost { padding: 0 12px }
 .party :focus-visible { outline-color: var(--on-flood) }
 
 .toast { position: absolute; left: 12px; right: 12px; top: calc(8px + var(--top)); z-index: 9; display: flex; align-items: center; gap: 12px; background: var(--ink); color: var(--paper); border-radius: 16px; padding: 6px 8px 6px 18px; min-height: 52px; font-weight: 600; font-size: 15px; transform: translateY(-24px); opacity: 0; pointer-events: none; transition: transform .35s var(--ease), opacity .2s }
@@ -210,7 +244,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round
 .msg:has(canvas) { max-width: 66% }
 .keys { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 4px }
 .keys button { min-height: 44px; border-radius: 10px; background: color-mix(in srgb, var(--tg-in) 72%, transparent); color: var(--tg-blue); font-weight: 600; font-size: 15px; padding: 4px 8px }
-.keys button:only-child, .keys .full { grid-column: 1/-1 }
+.keys button:only-child, .keys.tall button { grid-column: 1/-1 }
 .chat form { background: var(--tg-bar); display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; padding: 8px 10px calc(8px + var(--bottom)) }
 .chat form .open { min-height: 44px; border-radius: 999px; background: light-dark(#1f7fd1, #2f7fc4); color: #fff; font-weight: 600; font-size: 15px; padding: 0 16px }
 .chat form input { min-height: 44px; border: 0; background: none; font-size: 16px; padding: 0 6px; outline: 0; border-radius: 8px }
@@ -236,8 +270,10 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round
 }
 @media (hover: hover) {
   .list button:hover { background: color-mix(in srgb, var(--cloth-low) 55%, transparent) }
+  .list .do .yes:hover { background: var(--accent); color: var(--on-accent) }
   .cta:hover, .tabs .main:hover { opacity: .92 }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; transition-delay: 0s !important }
 }
+@container (max-width: 345px) { .party .ghost { font-size: 14px; padding: 0 8px } }
