@@ -37,3 +37,7 @@ npm test        # сервер і чат із підставним Telegram
 npm run db      # місцева база
 npm run dev     # http://localhost:8787 показує приклад
 ```
+
+## Ролик
+
+`promo/` малює ролик для соцмереж тими самими нитками й картинками, що й застосунок. `node promo/render.mjs sto-bazhan.mp4` збирає 32 секунди 1080×1350 разом зі звуком (потрібні Playwright із Chromium і ffmpeg). Подивитися без збирання: запусти будь-який локальний сервер у цій папці й відкрий `/promo/film.html?play`. Тексти на екрані лежать у `SAY` у `film.js`, музика синтезується в `music.js`. Шрифт Wix Madefor Display, ліцензія SIL OFL.
