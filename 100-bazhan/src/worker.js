@@ -2,6 +2,7 @@
 import { getUser, setUser, getWishes, putWishes, putImage, getImage, forget, zone } from './store.js';
 import { call, whoIs, fromTelegram, connect } from './telegram.js';
 import { onUpdate, remindAll } from './bot.js';
+import { file } from './files.js';
 
 const json = (data, status = 200) => Response.json(data, { status, headers: { 'cache-control': 'no-store' } });
 const isJpeg = b => b.length > 100 && b[0] === 0xff && b[1] === 0xd8;
@@ -62,7 +63,7 @@ export default {
       const image = /^\/i\/([0-9a-f]{32})\.jpg$/.exec(path);
       if (image) { const data = await getImage(env.DB, image[1]); return data ? new Response(data, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=3600', 'x-robots-tag': 'noindex' } }) : new Response('Немає', { status: 404 }); }
       if (path.startsWith('/api/')) return await api(request, env, url, origin);
-      return env.ASSETS.fetch(request);
+      return file(request);
     } catch (e) { console.error(path, e.message); return json({ error: 'server' }, 500); }
   },
   async scheduled(event, env, ctx) {

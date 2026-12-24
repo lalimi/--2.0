@@ -30,7 +30,15 @@ test('бот підключається сам', async () => {
   s.calls.length = 0; const r = await (await fetch(s.base + '/api/bot')).json(); assert.equal(r.name, 'sto_test_bot');
   const hook = s.calls.find(c => c.method === 'setWebhook').body; assert.equal(hook.url, s.base + '/tg'); assert.match(hook.secret_token, /^[0-9a-f]{64}$/);
   assert.equal(s.calls.find(c => c.method === 'setChatMenuButton').body.menu_button.web_app.url, s.base + '/');
+  assert.ok(s.calls.find(c => c.method === 'setMyProfilePhoto').body.form > 100_000);
   s.calls.length = 0; await fetch(s.base + '/api/bot'); assert.equal(s.calls.length, 0);
+});
+test('файли застосунку', async () => {
+  const home = await fetch(s.base + '/'), tag = home.headers.get('etag'); assert.match(home.headers.get('content-type'), /text\/html/); assert.match(await home.text(), /telegram-web-app\.js/);
+  assert.equal((await fetch(s.base + '/', { headers: { 'If-None-Match': tag } })).status, 304);
+  const face = new Uint8Array(await (await fetch(s.base + '/avatar.jpg')).arrayBuffer()); assert.deepEqual([face[0], face[1]], [0xff, 0xd8]);
+  for (const path of ['/app.js', '/live.js', '/style.css', '/hello.jpg']) assert.equal((await fetch(s.base + path)).status, 200, path);
+  for (const path of ['/constructor', '/wrangler.jsonc', '/../src/bot.js']) assert.equal((await fetch(s.base + path)).status, 404, path);
 });
 test('застосунок: записати, змінити, видалити; кожен бачить лише своє', async () => {
   const first = await s.api(10, 'wishes?tz=Europe/Warsaw'); assert.deepEqual([first.wishes, first.settings], [[], { remind: true, day: 0, hour: 19 }]);

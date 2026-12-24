@@ -48,7 +48,7 @@ export const connect = async (env, origin, again = false) => {
   // Аватар: не критично, тож помилка тут нічого не зупиняє.
   try {
     const form = new FormData(); form.set('photo', JSON.stringify({ type: 'static', photo: 'attach://face' }));
-    form.set('face', await (await env.ASSETS.fetch(`${origin}/avatar.jpg`)).blob(), 'avatar.jpg');
+    form.set('face', new Blob([(await import('./files.js')).body('/avatar.jpg')], { type: 'image/jpeg' }), 'avatar.jpg');
     await call(env, 'setMyProfilePhoto', form);
   } catch (e) { console.error('avatar', e.message); }
   known = { print, origin, name: me.username };

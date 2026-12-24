@@ -5,7 +5,8 @@
   "compatibility_date": "2026-12-17",
   "workers_dev": true,
   "preview_urls": false,
-  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*", "/tg", "/i/*"] },
+  "build": { "command": "node build.mjs", "watch_dir": "public" },
+  "rules": [{ "type": "Data", "globs": ["**/*.jpg"] }],
   "d1_databases": [{ "binding": "DB", "database_name": "sto-bazhan", "database_id": "3e4b7006-83a5-4e96-9a7b-a11098036a33" }],
   "triggers": { "crons": ["*/15 * * * *"] },
   "observability": { "enabled": true }
